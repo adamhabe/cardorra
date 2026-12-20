@@ -157,7 +157,8 @@ export async function getProductsWithLiveStock():
 
   if (productsError) {
 
-    console.error(
+    const error = console.error;
+    error(
       "PRODUCT DATABASE ERROR:",
       productsError
     );
