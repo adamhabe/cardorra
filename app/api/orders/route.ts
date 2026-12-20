@@ -1,15 +1,12 @@
 
-import {
-  NextResponse,
-} from "next/server";
+import "server-only";
 
-import {
-  createClient,
-} from "@supabase/supabase-js";
+import { createHash, randomUUID } from "node:crypto";
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { createCustomerServerClient } from "../../../lib/supabase/customer-server";
 
-import {
-  createCustomerServerClient,
-} from "../../../lib/supabase/customer-server";
+export const runtime = "nodejs";
 
 type IncomingOrderItem = {
   slug: string;
@@ -25,27 +22,17 @@ type OrderRequest = {
     city?: string;
     zip?: string;
   };
-
   shipping: string;
-
   shippingPoint?: {
     id?: string;
     name?: string;
   };
-
   payment: string;
-
   items: IncomingOrderItem[];
 };
 
-function cleanText(
-  value: unknown,
-  maxLength: number
-) {
-  if (typeof value !== "string") {
-    return "";
-  }
-
+function cleanText(value: unknown, maxLength: number) {
+  if (typeof value !== "string") return "";
   return value.trim().slice(0, maxLength);
 }
 
@@ -67,34 +54,24 @@ function isValidCzechPhone(phone: string) {
   return digits.length === 9;
 }
 
-export async function POST(
-  request: Request
-) {
+function getClientIp(request: Request) {
+  const forwarded =
+    request.headers.get("x-vercel-forwarded-for") ||
+    request.headers.get("x-forwarded-for") ||
+    request.headers.get("x-real-ip");
+
+  return forwarded?.split(",")[0]?.trim() || null;
+}
+
+export async function POST(request: Request) {
   try {
-    /*
-      ==========================
-      SUPABASE
-      ==========================
-    */
+    const supabaseUrl = process.env.SUPABASE_URL;
+    const supabaseSecretKey = process.env.SUPABASE_SECRET_KEY;
 
-    const supabaseUrl =
-      process.env.SUPABASE_URL;
-
-    const supabaseSecretKey =
-      process.env.SUPABASE_SECRET_KEY;
-
-    if (
-      !supabaseUrl ||
-      !supabaseSecretKey
-    ) {
+    if (!supabaseUrl || !supabaseSecretKey) {
       return NextResponse.json(
-        {
-          error:
-            "Server není správně nastavený.",
-        },
-        {
-          status: 500,
-        }
+        { error: "Server není správně nastavený." },
+        { status: 500 }
       );
     }
 
@@ -110,75 +87,92 @@ export async function POST(
     );
 
     /*
-      ==========================
-      REQUEST
-      ==========================
-    */
+     * OCHRANA PROTI ZAHLCENÍ API
+     */
 
-    const body: OrderRequest =
-      await request.json();
+    const clientIp = getClientIp(request);
 
-    /*
-      ==========================
-      ZÁKAZNÍK
-      ==========================
-    */
+    if (!clientIp) {
+      return NextResponse.json(
+        { error: "Nepodařilo se ověřit požadavek." },
+        { status: 503 }
+      );
+    }
 
-    const customerName = cleanText(
-      body.customer?.name,
-      120
+    const ipHash = createHash("sha256")
+      .update(clientIp)
+      .digest("hex");
+
+    const {
+      data: allowed,
+      error: rateLimitError,
+    } = await supabase.rpc(
+      "consume_order_api_rate_limit",
+      {
+        p_ip_hash: ipHash,
+      }
     );
 
-    const customerEmail = cleanText(
-      body.customer?.email,
-      200
-    ).toLowerCase();
+    if (rateLimitError) {
+      console.error("ORDER RATE LIMIT ERROR:", rateLimitError);
 
-    const customerPhone = cleanText(
-      body.customer?.phone,
-      40
-    );
+      return NextResponse.json(
+        { error: "Objednávkový systém je momentálně nedostupný." },
+        { status: 503 }
+      );
+    }
 
-    const street = cleanText(
-      body.customer?.street,
-      200
-    );
-
-    const city = cleanText(
-      body.customer?.city,
-      120
-    );
-
-    const zip = cleanText(
-      body.customer?.zip,
-      20
-    );
-
-    if (
-      !customerName ||
-      !customerEmail ||
-      !customerPhone
-    ) {
+    if (allowed !== true) {
       return NextResponse.json(
         {
           error:
-            "Chybí kontaktní údaje.",
+            "Odeslal jsi příliš mnoho požadavků. Zkus to znovu za 15 minut.",
         },
         {
-          status: 400,
+          status: 429,
+          headers: {
+            "Retry-After": "900",
+          },
         }
+      );
+    }
+
+    /*
+     * REQUEST
+     */
+
+    const body: OrderRequest = await request.json();
+
+    if (!body || typeof body !== "object") {
+      return NextResponse.json(
+        { error: "Neplatná objednávka." },
+        { status: 400 }
+      );
+    }
+
+    /*
+     * ZÁKAZNÍK
+     */
+
+    const customerName = cleanText(body.customer?.name, 120);
+    const customerEmail = cleanText(body.customer?.email, 200).toLowerCase();
+    const customerPhone = cleanText(body.customer?.phone, 40);
+
+    const street = cleanText(body.customer?.street, 200);
+    const city = cleanText(body.customer?.city, 120);
+    const zip = cleanText(body.customer?.zip, 20);
+
+    if (!customerName || !customerEmail || !customerPhone) {
+      return NextResponse.json(
+        { error: "Chybí kontaktní údaje." },
+        { status: 400 }
       );
     }
 
     if (!isValidEmail(customerEmail)) {
       return NextResponse.json(
-        {
-          error:
-            "E-mail nemá platný formát.",
-        },
-        {
-          status: 400,
-        }
+        { error: "E-mail nemá platný formát." },
+        { status: 400 }
       );
     }
 
@@ -188,17 +182,13 @@ export async function POST(
           error:
             "Telefonní číslo musí obsahovat přesně 9 číslic. Použij české číslo, případně předvolbu +420.",
         },
-        {
-          status: 400,
-        }
+        { status: 400 }
       );
     }
 
     /*
-      ==========================
-      DOPRAVA
-      ==========================
-    */
+     * DOPRAVA
+     */
 
     const shippingPrices: Record<string, number> = {
       pickup: 79,
@@ -212,125 +202,75 @@ export async function POST(
       )
     ) {
       return NextResponse.json(
-        {
-          error:
-            "Neplatný způsob dopravy.",
-        },
-        {
-          status: 400,
-        }
+        { error: "Neplatný způsob dopravy." },
+        { status: 400 }
       );
     }
 
     const shipping = body.shipping;
     const shippingPrice = shippingPrices[shipping];
 
-    if (
-      shipping === "address" &&
-      (!street || !city || !zip)
-    ) {
+    if (shipping === "address" && (!street || !city || !zip)) {
       return NextResponse.json(
-        {
-          error:
-            "Chybí doručovací adresa.",
-        },
-        {
-          status: 400,
-        }
+        { error: "Chybí doručovací adresa." },
+        { status: 400 }
       );
     }
 
-    const shippingPointId = cleanText(
-      body.shippingPoint?.id,
-      100
-    );
-
-    const shippingPointName = cleanText(
-      body.shippingPoint?.name,
-      300
-    );
-
-    /*
-      ==========================
-      PLATBA
-      ==========================
-    */
-
-    const payment = cleanText(
-      body.payment,
-      30
-    );
+    const shippingPointId = cleanText(body.shippingPoint?.id, 100);
+    const shippingPointName = cleanText(body.shippingPoint?.name, 300);
 
     if (
-      payment !== "card" &&
-      payment !== "cod"
+      shipping === "pickup" &&
+      (!shippingPointId || !shippingPointName)
     ) {
       return NextResponse.json(
-        {
-          error:
-            "Neplatný způsob platby.",
-        },
-        {
-          status: 400,
-        }
+        { error: "Vyber prosím výdejní místo." },
+        { status: 400 }
       );
     }
 
     /*
-      Comgate zatím není napojený.
-      Kartové objednávky nepovolíme.
-    */
+     * PLATBA
+     */
+
+    const payment = cleanText(body.payment, 30);
+
+    if (payment !== "card" && payment !== "cod") {
+      return NextResponse.json(
+        { error: "Neplatný způsob platby." },
+        { status: 400 }
+      );
+    }
 
     if (payment === "card") {
       return NextResponse.json(
-        {
-          error:
-            "Platby kartou zatím nejsou aktivní.",
-        },
-        {
-          status: 503,
-        }
+        { error: "Platby kartou zatím nejsou aktivní." },
+        { status: 503 }
       );
     }
 
     /*
-      ==========================
-      POLOŽKY
-      ==========================
-    */
+     * POLOŽKY
+     */
 
-    if (
-      !Array.isArray(body.items) ||
-      body.items.length === 0
-    ) {
+    if (!Array.isArray(body.items) || body.items.length === 0) {
       return NextResponse.json(
-        {
-          error:
-            "Objednávka neobsahuje produkty.",
-        },
-        {
-          status: 400,
-        }
+        { error: "Objednávka neobsahuje produkty." },
+        { status: 400 }
       );
     }
 
     if (body.items.length > 50) {
       return NextResponse.json(
-        {
-          error:
-            "Objednávka obsahuje příliš mnoho položek.",
-        },
-        {
-          status: 400,
-        }
+        { error: "Objednávka obsahuje příliš mnoho položek." },
+        { status: 400 }
       );
     }
 
     /*
-      ==========================
-      SLOUČENÍ DUPLICIT
-      ==========================
-    */
+     * SLOUČENÍ DUPLICIT
+     */
 
     const requestedItems = new Map<string, number>();
 
@@ -342,13 +282,8 @@ export async function POST(
         item.quantity <= 0
       ) {
         return NextResponse.json(
-          {
-            error:
-              "Objednávka obsahuje neplatnou položku.",
-          },
-          {
-            status: 400,
-          }
+          { error: "Objednávka obsahuje neplatnou položku." },
+          { status: 400 }
         );
       }
 
@@ -356,13 +291,8 @@ export async function POST(
 
       if (!slug) {
         return NextResponse.json(
-          {
-            error:
-              "Objednávka obsahuje neplatný produkt.",
-          },
-          {
-            status: 400,
-          }
+          { error: "Objednávka obsahuje neplatný produkt." },
+          { status: 400 }
         );
       }
 
@@ -371,13 +301,8 @@ export async function POST(
 
       if (!Number.isSafeInteger(quantity)) {
         return NextResponse.json(
-          {
-            error:
-              "Neplatné množství produktu.",
-          },
-          {
-            status: 400,
-          }
+          { error: "Neplatné množství produktu." },
+          { status: 400 }
         );
       }
 
@@ -385,14 +310,10 @@ export async function POST(
     }
 
     /*
-      ==========================
-      PRODUKTY Z DATABÁZE
-      ==========================
-    */
+     * PRODUKTY Z DATABÁZE
+     */
 
-    const requestedSlugs = Array.from(
-      requestedItems.keys()
-    );
+    const requestedSlugs = Array.from(requestedItems.keys());
 
     const {
       data: databaseProducts,
@@ -404,19 +325,11 @@ export async function POST(
       .eq("active", true);
 
     if (productsError) {
-      console.error(
-        "ORDER PRODUCTS ERROR:",
-        productsError
-      );
+      console.error("ORDER PRODUCTS ERROR:", productsError);
 
       return NextResponse.json(
-        {
-          error:
-            "Nepodařilo se ověřit produkty.",
-        },
-        {
-          status: 500,
-        }
+        { error: "Nepodařilo se ověřit produkty." },
+        { status: 500 }
       );
     }
 
@@ -437,29 +350,18 @@ export async function POST(
       if (!product) {
         return NextResponse.json(
           {
-            error:
-              `Produkt "${slug}" neexistuje nebo není aktivní.`,
+            error: `Produkt "${slug}" neexistuje nebo není aktivní.`,
           },
-          {
-            status: 400,
-          }
+          { status: 400 }
         );
       }
 
       const price = Number(product.price);
 
-      if (
-        !Number.isSafeInteger(price) ||
-        price < 0
-      ) {
+      if (!Number.isSafeInteger(price) || price < 0) {
         return NextResponse.json(
-          {
-            error:
-              "Neplatná cena produktu.",
-          },
-          {
-            status: 500,
-          }
+          { error: "Neplatná cena produktu." },
+          { status: 500 }
         );
       }
 
@@ -475,82 +377,82 @@ export async function POST(
 
     const finalPrice = productsPrice + shippingPrice;
 
-    if (
-      !Number.isSafeInteger(finalPrice) ||
-      finalPrice < 0
-    ) {
+    if (!Number.isSafeInteger(finalPrice) || finalPrice < 0) {
       return NextResponse.json(
-        {
-          error:
-            "Neplatná celková cena objednávky.",
-        },
-        {
-          status: 400,
-        }
+        { error: "Neplatná celková cena objednávky." },
+        { status: 400 }
       );
     }
 
     /*
-      ==========================
-      ČÍSLO OBJEDNÁVKY
-      ==========================
-    */
+     * OVĚŘENÍ PŘIHLÁŠENÉHO ZÁKAZNÍKA
+     *
+     * ID účtu nikdy nepřebíráme z request body.
+     */
+
+    let customerUserId: string | null = null;
+
+    try {
+      const authClient = await createCustomerServerClient();
+
+      const {
+        data: { user },
+        error: authError,
+      } = await authClient.auth.getUser();
+
+      if (authError) {
+        console.error("ORDER AUTH ERROR:", authError);
+      } else if (user) {
+        customerUserId = user.id;
+      }
+    } catch (authError) {
+      console.error("ORDER AUTH CRASH:", authError);
+    }
+
+    /*
+     * ČÍSLO OBJEDNÁVKY
+     */
 
     const today = new Date()
       .toISOString()
       .slice(0, 10)
       .replace(/-/g, "");
 
-    const random = crypto
-      .randomUUID()
+    const random = randomUUID()
       .slice(0, 8)
       .toUpperCase();
 
     const orderNumber = `TCG-${today}-${random}`;
 
     /*
-      ==========================
-      ATOMICKÉ VYTVOŘENÍ OBJEDNÁVKY
-      ==========================
-    */
+     * ATOMICKÉ VYTVOŘENÍ OBJEDNÁVKY
+     *
+     * V3 současně:
+     * - vytvoří objednávku,
+     * - odečte sklad,
+     * - vloží položky,
+     * - přiřadí objednávku k účtu.
+     */
 
     const {
       data,
       error,
     } = await supabase.rpc(
-      "create_order_with_stock_v2",
+      "create_order_with_stock_v3",
       {
         p_order_number: orderNumber,
         p_customer_name: customerName,
         p_customer_email: customerEmail,
         p_customer_phone: customerPhone,
+        p_customer_user_id: customerUserId,
 
-        p_street:
-          shipping === "address"
-            ? street
-            : "",
-
-        p_city:
-          shipping === "address"
-            ? city
-            : "",
-
-        p_zip:
-          shipping === "address"
-            ? zip
-            : "",
+        p_street: shipping === "address" ? street : "",
+        p_city: shipping === "address" ? city : "",
+        p_zip: shipping === "address" ? zip : "",
 
         p_shipping_method: shipping,
-
-        p_shipping_point_id:
-          shipping === "pickup"
-            ? shippingPointId
-            : "",
-
-        p_shipping_point_name:
-          shipping === "pickup"
-            ? shippingPointName
-            : "",
+        p_shipping_point_id: shipping === "pickup" ? shippingPointId : "",
+        p_shipping_point_name: shipping === "pickup" ? shippingPointName : "",
 
         p_payment_method: "cod",
         p_products_price: productsPrice,
@@ -561,113 +463,36 @@ export async function POST(
     );
 
     if (error) {
-      console.error(
-        "ORDER RPC ERROR:",
-        error
-      );
+      console.error("ORDER RPC ERROR:", error);
 
-      if (
-        error.message.includes("OUT_OF_STOCK:")
-      ) {
+      if (error.message.includes("OUT_OF_STOCK:")) {
         return NextResponse.json(
           {
             error:
               "Některý produkt už není v požadovaném množství skladem.",
           },
-          {
-            status: 409,
-          }
+          { status: 409 }
         );
       }
 
       return NextResponse.json(
-        {
-          error:
-            "Objednávku se nepodařilo uložit.",
-        },
-        {
-          status: 500,
-        }
+        { error: "Objednávku se nepodařilo uložit." },
+        { status: 500 }
       );
     }
 
-    const result = Array.isArray(data)
-      ? data[0]
-      : data;
+    const result = Array.isArray(data) ? data[0] : data;
 
-    if (
-      !result ||
-      !result.order_number
-    ) {
+    if (!result || !result.order_number) {
       return NextResponse.json(
-        {
-          error:
-            "Objednávku se nepodařilo dokončit.",
-        },
-        {
-          status: 500,
-        }
+        { error: "Objednávku se nepodařilo dokončit." },
+        { status: 500 }
       );
     }
 
     /*
-      ==========================
-      PŘIŘAZENÍ K ÚČTU
-      ==========================
-
-      Uživatelské ID nikdy nebereme
-      z request body.
-
-      Přihlášení ověří přímo Supabase.
-    */
-
-    try {
-      const authClient =
-        await createCustomerServerClient();
-
-      const {
-        data: { user },
-        error: authError,
-      } = await authClient.auth.getUser();
-
-      if (!authError && user) {
-        const {
-          error: linkError,
-        } = await supabase
-          .from("orders")
-          .update({
-            customer_user_id: user.id,
-          })
-          .eq("order_number", result.order_number)
-          .is("customer_user_id", null);
-
-        if (linkError) {
-          console.error(
-            "ORDER ACCOUNT LINK ERROR:",
-            linkError
-          );
-        }
-      }
-    } catch (linkError) {
-      /*
-        Objednávka už byla vytvořena.
-
-        Chyba při přiřazení účtu
-        nesmí zákazníka vést k tomu,
-        aby objednávku poslal podruhé.
-      */
-
-      console.error(
-        "ORDER ACCOUNT LINK CRASH:",
-        linkError
-      );
-    }
-
-    /*
-      ==========================
-      SOUKROMÝ ODKAZ NA OBJEDNÁVKU
-      ==========================
-    */
+     * SOUKROMÝ ODKAZ NA OBJEDNÁVKU
+     */
 
     const {
       data: createdOrder,
@@ -679,17 +504,12 @@ export async function POST(
       .maybeSingle();
 
     if (tokenError) {
-      console.error(
-        "ORDER TOKEN ERROR:",
-        tokenError
-      );
+      console.error("ORDER TOKEN ERROR:", tokenError);
     }
 
     /*
-      ==========================
-      ÚSPĚŠNÁ OBJEDNÁVKA
-      ==========================
-    */
+     * ÚSPĚŠNÁ OBJEDNÁVKA
+     */
 
     return NextResponse.json(
       {
@@ -702,24 +522,14 @@ export async function POST(
         shippingPrice,
         finalPrice,
       },
-      {
-        status: 200,
-      }
+      { status: 200 }
     );
   } catch (error) {
-    console.error(
-      "ORDER API CRASH:",
-      error
-    );
+    console.error("ORDER API CRASH:", error);
 
     return NextResponse.json(
-      {
-        error:
-          "Neočekávaná chyba serveru.",
-      },
-      {
-        status: 500,
-      }
+      { error: "Neočekávaná chyba serveru." },
+      { status: 500 }
     );
   }
 }

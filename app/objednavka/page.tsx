@@ -14,6 +14,7 @@ import {
   useCart,
 } from "../components/CartProvider";
 
+
 function isValidCzechPhone(value: string) {
   const digits = value.replace(/\D/g, "");
 
@@ -28,6 +29,7 @@ function isValidCzechPhone(value: string) {
   return digits.length === 9;
 }
 
+
 export default function CheckoutPage() {
   const router = useRouter();
 
@@ -38,7 +40,7 @@ export default function CheckoutPage() {
     cartLoaded,
   } = useCart();
 
-  const [shipping, setShipping] = useState("pickup");
+  const [shipping, setShipping] = useState("address");
   const [payment, setPayment] = useState("cod");
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -48,14 +50,18 @@ export default function CheckoutPage() {
   const [customerEmail, setCustomerEmail] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
 
+
   useEffect(() => {
     let cancelled = false;
 
     async function loadCustomerProfile() {
       try {
-        const response = await fetch("/api/customer/profile", {
-          cache: "no-store",
-        });
+        const response = await fetch(
+          "/api/customer/profile",
+          {
+            cache: "no-store",
+          }
+        );
 
         if (!response.ok) return;
 
@@ -68,10 +74,14 @@ export default function CheckoutPage() {
         setCustomerName(
           `${profile.firstName ?? ""} ${profile.lastName ?? ""}`.trim()
         );
+
         setCustomerEmail(profile.email ?? "");
         setCustomerPhone(profile.phone ?? "");
       } catch (error) {
-        console.error("CHECKOUT PROFILE LOAD ERROR:", error);
+        console.error(
+          "CHECKOUT PROFILE LOAD ERROR:",
+          error
+        );
       }
     }
 
@@ -82,6 +92,7 @@ export default function CheckoutPage() {
     };
   }, []);
 
+
   /*
     ==========================
     DOPRAVA
@@ -89,11 +100,10 @@ export default function CheckoutPage() {
   */
 
   const shippingPrice =
-    shipping === "pickup"
-      ? 79
-      : shipping === "address"
-        ? 109
-        : 0;
+    shipping === "address"
+      ? 109
+      : 0;
+
 
   /*
     ==========================
@@ -103,12 +113,14 @@ export default function CheckoutPage() {
 
   const finalPrice = totalPrice + shippingPrice;
 
+
   function formatPrice(price: number) {
     return (
       new Intl.NumberFormat("cs-CZ").format(price) +
       " Kč"
     );
   }
+
 
   /*
     ==========================
@@ -130,15 +142,19 @@ export default function CheckoutPage() {
 
     const form = new FormData(event.currentTarget);
 
-    const phoneInput = String(form.get("phone") || "").trim();
+    const phoneInput = String(
+      form.get("phone") || ""
+    ).trim();
 
     if (!isValidCzechPhone(phoneInput)) {
       setErrorMessage(
         "Telefonní číslo musí obsahovat přesně 9 číslic. Můžeš použít i předvolbu +420."
       );
+
       setSubmitting(false);
       return;
     }
+
 
     /*
       ==========================
@@ -147,25 +163,38 @@ export default function CheckoutPage() {
     */
 
     const customer = {
-      name: String(form.get("name") || "").trim(),
-      email: String(form.get("email") || "").trim(),
+      name: String(
+        form.get("name") || ""
+      ).trim(),
+
+      email: String(
+        form.get("email") || ""
+      ).trim(),
+
       phone: phoneInput,
 
       street:
         shipping === "address"
-          ? String(form.get("street") || "").trim()
+          ? String(
+              form.get("street") || ""
+            ).trim()
           : "",
 
       city:
         shipping === "address"
-          ? String(form.get("city") || "").trim()
+          ? String(
+              form.get("city") || ""
+            ).trim()
           : "",
 
       zip:
         shipping === "address"
-          ? String(form.get("zip") || "").trim()
+          ? String(
+              form.get("zip") || ""
+            ).trim()
           : "",
     };
+
 
     /*
       ==========================
@@ -177,6 +206,7 @@ export default function CheckoutPage() {
       id: "",
       name: "",
     };
+
 
     /*
       ==========================
@@ -195,26 +225,31 @@ export default function CheckoutPage() {
       finalPrice,
     };
 
+
     try {
-      const response = await fetch("/api/orders", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(payload),
-      });
+      const response = await fetch(
+        "/api/orders",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(payload),
+        }
+      );
 
       const result = await response.json();
 
       if (!response.ok) {
         setErrorMessage(
           result.error ||
-            "Objednávku se nepodařilo odeslat."
+          "Objednávku se nepodařilo odeslat."
         );
 
         setSubmitting(false);
         return;
       }
+
 
       /*
         ==========================
@@ -228,11 +263,14 @@ export default function CheckoutPage() {
           ...payload,
           orderNumber: result.orderNumber,
           orderToken: result.orderToken || null,
-          paymentMethod: result.paymentMethod || payment,
-          paymentStatus: result.paymentStatus || "pending",
+          paymentMethod:
+            result.paymentMethod || payment,
+          paymentStatus:
+            result.paymentStatus || "pending",
           createdAt: new Date().toISOString(),
         })
       );
+
 
       /*
         ==========================
@@ -241,6 +279,7 @@ export default function CheckoutPage() {
       */
 
       clearCart();
+
 
       /*
         ==========================
@@ -262,7 +301,10 @@ export default function CheckoutPage() {
         );
       }
     } catch (error) {
-      console.error("CHECKOUT ERROR:", error);
+      console.error(
+        "CHECKOUT ERROR:",
+        error
+      );
 
       setErrorMessage(
         "Nepodařilo se spojit se serverem."
@@ -271,6 +313,7 @@ export default function CheckoutPage() {
       setSubmitting(false);
     }
   }
+
 
   /*
     ==========================
@@ -301,6 +344,7 @@ export default function CheckoutPage() {
       </main>
     );
   }
+
 
   /*
     ==========================
@@ -354,8 +398,10 @@ export default function CheckoutPage() {
     );
   }
 
+
   return (
     <main>
+
       {/* =========================
           NAVIGACE
       ========================== */}
@@ -420,6 +466,7 @@ export default function CheckoutPage() {
         </div>
       </nav>
 
+
       {/* =========================
           CHECKOUT
       ========================== */}
@@ -440,11 +487,14 @@ export default function CheckoutPage() {
           </p>
         </div>
 
+
         <form
           className="checkoutLayout"
           onSubmit={handleSubmit}
         >
+
           <div className="checkoutForms">
+
             {/* =====================
                 01 KONTAKT
             ===================== */}
@@ -459,6 +509,7 @@ export default function CheckoutPage() {
               </h2>
 
               <div className="formGrid">
+
                 <div className="formField formFull">
                   <label htmlFor="name">
                     Jméno a příjmení
@@ -472,12 +523,15 @@ export default function CheckoutPage() {
                     autoComplete="name"
                     value={customerName}
                     onChange={(event) =>
-                      setCustomerName(event.target.value)
+                      setCustomerName(
+                        event.target.value
+                      )
                     }
                     maxLength={120}
                     required
                   />
                 </div>
+
 
                 <div className="formField">
                   <label htmlFor="email">
@@ -492,12 +546,15 @@ export default function CheckoutPage() {
                     autoComplete="email"
                     value={customerEmail}
                     onChange={(event) =>
-                      setCustomerEmail(event.target.value)
+                      setCustomerEmail(
+                        event.target.value
+                      )
                     }
                     maxLength={200}
                     required
                   />
                 </div>
+
 
                 <div className="formField">
                   <label htmlFor="phone">
@@ -513,14 +570,18 @@ export default function CheckoutPage() {
                     inputMode="tel"
                     value={customerPhone}
                     onChange={(event) =>
-                      setCustomerPhone(event.target.value)
+                      setCustomerPhone(
+                        event.target.value
+                      )
                     }
                     maxLength={20}
                     required
                   />
                 </div>
+
               </div>
             </section>
+
 
             {/* =====================
                 02 DOPRAVA
@@ -536,19 +597,13 @@ export default function CheckoutPage() {
               </h2>
 
               <div className="shippingOptions">
-                <label
-                  className={
-                    shipping === "pickup"
-                      ? "shippingOption selected"
-                      : "shippingOption"
-                  }
-                >
+
+                <div className="shippingOption disabledOption">
                   <input
                     type="radio"
                     name="shipping"
                     value="pickup"
-                    checked={shipping === "pickup"}
-                    onChange={() => setShipping("pickup")}
+                    disabled
                   />
 
                   <div>
@@ -557,28 +612,25 @@ export default function CheckoutPage() {
                     </strong>
 
                     <span>
-                      Zásilkovna / Packeta
+                      Zásilkovna / Packeta – připravujeme
                     </span>
                   </div>
 
                   <b>
-                    79 Kč
+                    Brzy
                   </b>
-                </label>
+                </div>
 
-                <label
-                  className={
-                    shipping === "address"
-                      ? "shippingOption selected"
-                      : "shippingOption"
-                  }
-                >
+
+                <label className="shippingOption selected">
                   <input
                     type="radio"
                     name="shipping"
                     value="address"
                     checked={shipping === "address"}
-                    onChange={() => setShipping("address")}
+                    onChange={() =>
+                      setShipping("address")
+                    }
                   />
 
                   <div>
@@ -595,46 +647,10 @@ export default function CheckoutPage() {
                     109 Kč
                   </b>
                 </label>
+
               </div>
             </section>
 
-            {/* =====================
-                03 PACKETA
-            ===================== */}
-
-            {shipping === "pickup" && (
-              <section className="checkoutBox">
-                <div className="checkoutBoxNumber">
-                  03
-                </div>
-
-                <h2>
-                  Výdejní místo
-                </h2>
-
-                <div
-                  className="shippingOption selected"
-                  style={{
-                    cursor: "default",
-                  }}
-                >
-                  <div
-                    style={{
-                      gridColumn: "1 / -1",
-                    }}
-                  >
-                    <strong>
-                      📦 Zásilkovna / Packeta
-                    </strong>
-
-                    <span>
-                      Výběr konkrétního výdejního
-                      místa napojíme později.
-                    </span>
-                  </div>
-                </div>
-              </section>
-            )}
 
             {/* =====================
                 03 ADRESA
@@ -651,6 +667,7 @@ export default function CheckoutPage() {
                 </h2>
 
                 <div className="formGrid">
+
                   <div className="formField formFull">
                     <label htmlFor="street">
                       Ulice a číslo
@@ -665,6 +682,7 @@ export default function CheckoutPage() {
                       required
                     />
                   </div>
+
 
                   <div className="formField">
                     <label htmlFor="city">
@@ -681,6 +699,7 @@ export default function CheckoutPage() {
                     />
                   </div>
 
+
                   <div className="formField">
                     <label htmlFor="zip">
                       PSČ
@@ -695,9 +714,11 @@ export default function CheckoutPage() {
                       required
                     />
                   </div>
+
                 </div>
               </section>
             )}
+
 
             {/* =====================
                 04 PLATBA
@@ -713,6 +734,7 @@ export default function CheckoutPage() {
               </h2>
 
               <div className="shippingOptions">
+
                 <div className="shippingOption disabledOption">
                   <input
                     type="radio"
@@ -734,6 +756,7 @@ export default function CheckoutPage() {
                   </b>
                 </div>
 
+
                 <label
                   className={
                     payment === "cod"
@@ -746,7 +769,9 @@ export default function CheckoutPage() {
                     name="payment"
                     value="cod"
                     checked={payment === "cod"}
-                    onChange={() => setPayment("cod")}
+                    onChange={() =>
+                      setPayment("cod")
+                    }
                   />
 
                   <div>
@@ -763,6 +788,7 @@ export default function CheckoutPage() {
                     Zdarma
                   </b>
                 </label>
+
               </div>
 
               <p
@@ -777,7 +803,9 @@ export default function CheckoutPage() {
                 po spuštění platební brány Comgate.
               </p>
             </section>
+
           </div>
+
 
           {/* =========================
               SOUHRN
@@ -791,6 +819,7 @@ export default function CheckoutPage() {
             <h2>
               Souhrn
             </h2>
+
 
             <div className="checkoutProducts">
               {items.map((item) => (
@@ -825,6 +854,7 @@ export default function CheckoutPage() {
               ))}
             </div>
 
+
             <div className="checkoutTotals">
               <div>
                 <span>
@@ -842,9 +872,7 @@ export default function CheckoutPage() {
                 </span>
 
                 <strong>
-                  {shippingPrice === 0
-                    ? "Zdarma"
-                    : formatPrice(shippingPrice)}
+                  {formatPrice(shippingPrice)}
                 </strong>
               </div>
 
@@ -859,6 +887,7 @@ export default function CheckoutPage() {
               </div>
             </div>
 
+
             <div className="checkoutFinal">
               <span>
                 Celkem
@@ -868,6 +897,7 @@ export default function CheckoutPage() {
                 {formatPrice(finalPrice)}
               </strong>
             </div>
+
 
             <label className="termsCheck">
               <input
@@ -880,6 +910,7 @@ export default function CheckoutPage() {
                 podmínkami.
               </span>
             </label>
+
 
             {errorMessage && (
               <div
@@ -896,6 +927,7 @@ export default function CheckoutPage() {
               </div>
             )}
 
+
             <button
               type="submit"
               className="placeOrderButton"
@@ -906,13 +938,17 @@ export default function CheckoutPage() {
                 : "Objednat na dobírku →"}
             </button>
 
+
             <p className="testCheckoutNote">
               Objednávka se po odeslání
               uloží do systému.
             </p>
+
           </aside>
+
         </form>
       </section>
+
     </main>
   );
 }
