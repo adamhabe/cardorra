@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -7,6 +6,15 @@ import { useRouter } from "next/navigation";
 import { createBrowserClient } from "@supabase/ssr";
 
 import styles from "../prihlaseni/login.module.css";
+
+function isValidCzechPhone(value: string) {
+  const digits = value.replace(/\D/g, "");
+
+  if (digits.startsWith("00420") && digits.length === 14) return true;
+  if (digits.startsWith("420") && digits.length === 12) return true;
+
+  return digits.length === 9;
+}
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -39,8 +47,15 @@ export default function RegisterPage() {
       return;
     }
 
-    if (cleanPhone.length < 6) {
-      setErrorMessage("Zadej prosím platné telefonní číslo.");
+    if (cleanFirstName.length > 60 || cleanLastName.length > 60) {
+      setErrorMessage("Jméno a příjmení mohou mít maximálně 60 znaků.");
+      return;
+    }
+
+    if (!isValidCzechPhone(cleanPhone)) {
+      setErrorMessage(
+        "Zadej platné české telefonní číslo, například +420 123 456 789."
+      );
       return;
     }
 
@@ -96,9 +111,7 @@ export default function RegisterPage() {
       setRegistered(true);
     } catch (error) {
       console.error("REGISTER ERROR:", error);
-      setErrorMessage(
-        "Nastala chyba při registraci. Zkus to prosím znovu."
-      );
+      setErrorMessage("Nastala chyba při registraci. Zkus to prosím znovu.");
     } finally {
       setSubmitting(false);
     }
@@ -129,8 +142,8 @@ export default function RegisterPage() {
             </h1>
 
             <p>
-              Vytvoř si účet a měj všechny svoje objednávky a
-              zákaznické údaje přehledně na jednom místě.
+              Vytvoř si účet a měj všechny svoje objednávky a zákaznické údaje
+              přehledně na jednom místě.
             </p>
           </div>
         </section>
@@ -140,28 +153,22 @@ export default function RegisterPage() {
             {registered ? (
               <div className={styles.formHeading}>
                 <span className={styles.formEyebrow}>REGISTRACE</span>
-
                 <h2>Zkontroluj svůj e-mail.</h2>
 
                 <p>
-                  Pokud lze pro tuto adresu vytvořit nový účet,
-                  poslali jsme ti potvrzovací odkaz. Otevři ho
-                  a dokonči registraci.
+                  Pokud lze pro tuto adresu vytvořit nový účet, poslali jsme ti
+                  potvrzovací odkaz. Otevři ho a dokonči registraci.
                 </p>
 
                 <div className={styles.bottom}>
-                  <Link href="/prihlaseni">
-                    Přejít na přihlášení →
-                  </Link>
+                  <Link href="/prihlaseni">Přejít na přihlášení →</Link>
                 </div>
               </div>
             ) : (
               <>
                 <div className={styles.formHeading}>
                   <span className={styles.formEyebrow}>REGISTRACE</span>
-
                   <h2>Vytvoř si účet.</h2>
-
                   <p>Registrace zabere jen chvilku.</p>
                 </div>
 
@@ -245,7 +252,9 @@ export default function RegisterPage() {
                         type="button"
                         className={styles.passwordToggle}
                         onClick={() => setShowPassword((previous) => !previous)}
-                        aria-label={showPassword ? "Skrýt heslo" : "Zobrazit heslo"}
+                        aria-label={
+                          showPassword ? "Skrýt heslo" : "Zobrazit heslo"
+                        }
                       >
                         {showPassword ? "Skrýt" : "Ukázat"}
                       </button>
@@ -287,7 +296,6 @@ export default function RegisterPage() {
 
                 <div className={styles.register}>
                   <span>Už máš účet?</span>
-
                   <p>Přihlas se a pokračuj ve svých nákupech.</p>
 
                   <div className={styles.bottom}>

@@ -1,18 +1,9 @@
-
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import {
-  createCustomerServerClient,
-} from "../../lib/supabase/customer-server";
-
-import {
-  createAdminClient,
-} from "../../lib/supabase/admin";
-
-import {
-  updateCustomerProfile,
-} from "./actions";
+import { createCustomerServerClient } from "../../lib/supabase/customer-server";
+import { createAdminClient } from "../../lib/supabase/admin";
+import { updateCustomerProfile } from "./actions";
 
 import LogoutButton from "./LogoutButton";
 import styles from "./account.module.css";
@@ -74,7 +65,7 @@ function statusLabel(status: string) {
 export default async function AccountPage({
   searchParams,
 }: {
-  searchParams: Promise<{ profil?: string }>;
+  searchParams: Promise<{ profil?: string; heslo?: string }>;
 }) {
   const authClient = await createCustomerServerClient();
 
@@ -119,7 +110,6 @@ export default async function AccountPage({
   }
 
   const orders = (ordersData ?? []) as CustomerOrder[];
-
   const profile = profileData as CustomerProfile | null;
 
   const firstName =
@@ -140,8 +130,6 @@ export default async function AccountPage({
       ? user.user_metadata.phone
       : "");
 
-  const customerName = `${firstName} ${lastName}`.trim();
-
   const params = await searchParams;
 
   return (
@@ -149,18 +137,14 @@ export default async function AccountPage({
       <div className={styles.container}>
         <div className={styles.header}>
           <div>
-            <div className={styles.eyebrow}>
-              CARDORRA / ACCOUNT
-            </div>
+            <div className={styles.eyebrow}>CARDORRA / ACCOUNT</div>
 
             <h1>
               Můj účet<span>.</span>
             </h1>
 
             <p>
-              {firstName
-                ? `Vítej zpátky, ${firstName}.`
-                : "Vítej zpátky."}
+              {firstName ? `Vítej zpátky, ${firstName}.` : "Vítej zpátky."}
             </p>
           </div>
 
@@ -185,18 +169,16 @@ export default async function AccountPage({
                 <h3>Zatím tu nemáš žádné objednávky.</h3>
 
                 <p>
-                  Nové objednávky vytvořené po přihlášení
-                  se ti budou zobrazovat tady.
+                  Nové objednávky vytvořené po přihlášení se ti budou
+                  zobrazovat tady.
                 </p>
 
                 <p>
-                  Starší nákupy bez účtu zůstávají
-                  dostupné přes jejich soukromý odkaz.
+                  Starší nákupy bez účtu zůstávají dostupné přes jejich
+                  soukromý odkaz.
                 </p>
 
-                <Link href="/pokemon">
-                  Prohlédnout produkty →
-                </Link>
+                <Link href="/pokemon">Prohlédnout produkty →</Link>
               </div>
             ) : (
               <div className={styles.orderList}>
@@ -266,14 +248,20 @@ export default async function AccountPage({
 
             {params.profil === "neplatne" && (
               <div className={styles.profileError}>
-                Zkontroluj zadané údaje. Jméno a příjmení
-                musí mít alespoň 2 znaky a telefon alespoň 6 znaků.
+                Zkontroluj zadané údaje. Jméno a příjmení musí mít 2 až 60
+                znaků a telefon musí být platné české číslo.
               </div>
             )}
 
             {params.profil === "chyba" && (
               <div className={styles.profileError}>
                 Údaje se nepodařilo uložit. Zkus to prosím znovu.
+              </div>
+            )}
+
+            {params.heslo === "zmeneno" && (
+              <div className={styles.profileSuccess}>
+                Heslo bylo úspěšně změněno.
               </div>
             )}
 
@@ -328,7 +316,6 @@ export default async function AccountPage({
                   type="tel"
                   autoComplete="tel"
                   defaultValue={phone}
-                  minLength={6}
                   maxLength={30}
                   required
                 />
@@ -340,9 +327,30 @@ export default async function AccountPage({
             </form>
 
             <div className={styles.profileNote}>
-              Údaje v profilu můžeš kdykoliv upravit.
-              Již vytvořené objednávky si zachovávají
-              kontaktní údaje zadané při nákupu.
+              E-mailová adresa:{" "}
+              <strong>{user.email_confirmed_at ? "Potvrzena" : "Nepotvrzena"}</strong>
+              <br />
+              Údaje v profilu můžeš kdykoliv upravit. Již vytvořené objednávky
+              si zachovávají kontaktní údaje zadané při nákupu.
+            </div>
+
+            <div className={styles.profileNote}>
+              **Zabezpečení účtu**
+              <br />
+              Heslo můžeš kdykoliv změnit.
+              <br />
+              <Link
+                href="/zmena-hesla"
+                style={{
+                  display: "inline-block",
+                  marginTop: "12px",
+                  color: "#a7ff54",
+                  fontWeight: 800,
+                  textDecoration: "none",
+                }}
+              >
+                Změnit heslo →
+              </Link>
             </div>
           </aside>
         </div>

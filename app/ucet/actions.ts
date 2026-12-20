@@ -1,4 +1,3 @@
-
 "use server";
 
 import { revalidatePath } from "next/cache";
@@ -6,6 +5,15 @@ import { redirect } from "next/navigation";
 
 import { createCustomerServerClient } from "../../lib/supabase/customer-server";
 import { createAdminClient } from "../../lib/supabase/admin";
+
+function isValidCzechPhone(value: string) {
+  const digits = value.replace(/\D/g, "");
+
+  if (digits.startsWith("00420") && digits.length === 14) return true;
+  if (digits.startsWith("420") && digits.length === 12) return true;
+
+  return digits.length === 9;
+}
 
 export async function updateCustomerProfile(formData: FormData) {
   const authClient = await createCustomerServerClient();
@@ -28,8 +36,8 @@ export async function updateCustomerProfile(formData: FormData) {
     firstName.length > 60 ||
     lastName.length < 2 ||
     lastName.length > 60 ||
-    phone.length < 6 ||
-    phone.length > 30
+    phone.length > 30 ||
+    !isValidCzechPhone(phone)
   ) {
     redirect("/ucet?profil=neplatne");
   }
