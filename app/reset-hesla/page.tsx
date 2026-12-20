@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -33,7 +34,7 @@ export default function ResetPasswordPage() {
 
       const redirectTo =
         `${window.location.origin}/auth/callback?next=${encodeURIComponent(
-          "/zmena-hesla"
+          "/obnova-hesla"
         )}`;
 
       const { error } = await supabase.auth.resetPasswordForEmail(
@@ -44,7 +45,7 @@ export default function ResetPasswordPage() {
       if (error) {
         console.error("PASSWORD RESET REQUEST ERROR:", error);
         setErrorMessage(
-          "E-mail se nepodařilo odeslat. Zkontroluj adresu a zkus to znovu."
+          "E-mail se nepodařilo odeslat. Zkus to prosím později."
         );
         return;
       }

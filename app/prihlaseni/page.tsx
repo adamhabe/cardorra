@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -15,6 +16,7 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -32,7 +34,9 @@ export default function LoginPage() {
     }
 
     if (params.get("heslo") === "zmeneno") {
-      setErrorMessage("");
+      setSuccessMessage(
+        "Heslo bylo úspěšně změněno. Nyní se můžeš přihlásit."
+      );
     }
   }, []);
 
@@ -43,6 +47,7 @@ export default function LoginPage() {
 
     setSubmitting(true);
     setErrorMessage("");
+    setSuccessMessage("");
 
     try {
       const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -163,8 +168,16 @@ export default function LoginPage() {
               </div>
 
               <div className={styles.bottom} style={{ marginTop: "-10px" }}>
-                <Link href="/reset-hesla">Zapomněl jsi heslo? Obnovit heslo →</Link>
+                <Link href="/reset-hesla">
+                  Zapomněl jsi heslo? Obnovit heslo →
+                </Link>
               </div>
+
+              {successMessage && (
+                <div className={styles.profileSuccess} role="status">
+                  {successMessage}
+                </div>
+              )}
 
               {errorMessage && (
                 <div className={styles.error} role="alert">

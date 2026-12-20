@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -10,11 +11,13 @@ import styles from "../prihlaseni/login.module.css";
 export default function ChangePasswordPage() {
   const router = useRouter();
 
+  const [currentPassword, setCurrentPassword] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
+
   const [checking, setChecking] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [userEmail, setUserEmail] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
 
   useEffect(() => {
@@ -24,22 +27,23 @@ export default function ChangePasswordPage() {
         const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
         if (!supabaseUrl || !supabaseKey) {
-          router.replace("/prihlaseni?error=recovery");
+          router.replace("/prihlaseni");
           return;
         }
 
         const supabase = createBrowserClient(supabaseUrl, supabaseKey);
         const { data, error } = await supabase.auth.getUser();
 
-        if (error || !data.user) {
-          router.replace("/prihlaseni?error=recovery");
+        if (error || !data.user?.email) {
+          router.replace("/prihlaseni");
           return;
         }
 
+        setUserEmail(data.user.email);
         setChecking(false);
       } catch (error) {
         console.error("PASSWORD SESSION CHECK ERROR:", error);
-        router.replace("/prihlaseni?error=recovery");
+        router.replace("/prihlaseni");
       }
     }
 
@@ -53,13 +57,23 @@ export default function ChangePasswordPage() {
 
     setErrorMessage("");
 
+    if (!currentPassword) {
+      setErrorMessage("Zadej své současné heslo.");
+      return;
+    }
+
     if (password.length < 8) {
       setErrorMessage("Nové heslo musí mít alespoň 8 znaků.");
       return;
     }
 
     if (password !== confirmPassword) {
-      setErrorMessage("Zadaná hesla se neshodují.");
+      setErrorMessage("Nová hesla se neshodují.");
+      return;
+    }
+
+    if (password === currentPassword) {
+      setErrorMessage("Nové heslo musí být jiné než současné.");
       return;
     }
 
@@ -76,12 +90,27 @@ export default function ChangePasswordPage() {
 
       const supabase = createBrowserClient(supabaseUrl, supabaseKey);
 
-      const { error } = await supabase.auth.updateUser({ password });
+      // Ověření současného hesla novým přihlášením.
+      const { error: loginError } =
+        await supabase.auth.signInWithPassword({
+          email: userEmail,
+          password: currentPassword,
+        });
 
-      if (error) {
-        console.error("PASSWORD UPDATE ERROR:", error);
+      if (loginError) {
+        setErrorMessage("Současné heslo není správné.");
+        return;
+      }
+
+      // Změna hesla až po úspěšném ověření.
+      const { error: updateError } =
+        await supabase.auth.updateUser({ password });
+
+      if (updateError) {
+        console.error("PASSWORD UPDATE ERROR:", updateError);
+
         setErrorMessage(
-          "Heslo se nepodařilo změnit. Zkus to prosím znovu."
+          "Nové heslo se nepodařilo uložit. Zkus to prosím znovu."
         );
         return;
       }
@@ -121,8 +150,7 @@ export default function ChangePasswordPage() {
             </h1>
 
             <p>
-              Nastav si nové heslo. Po uložení ho budeš používat při dalším
-              přihlašování.
+              Pro změnu hesla nejprve ověř své současné heslo.
             </p>
           </div>
         </section>
@@ -130,9 +158,9 @@ export default function ChangePasswordPage() {
         <section className={styles.formSection}>
           <div className={styles.formInner}>
             <div className={styles.formHeading}>
-              <span className={styles.formEyebrow}>NOVÉ HESLO</span>
-              <h2>Nastav si heslo.</h2>
-              <p>Heslo musí mít alespoň 8 znaků.</p>
+              <span className={styles.formEyebrow}>NOVÉ ZABEZPEČENÍ</span>
+              <h2>Změň si heslo.</h2>
+              <p>Nové heslo musí mít alespoň 8 znaků.</p>
             </div>
 
             {checking ? (
@@ -140,41 +168,51 @@ export default function ChangePasswordPage() {
             ) : (
               <form onSubmit={handleSubmit} className={styles.form}>
                 <div className={styles.field}>
-                  <label htmlFor="new-password">Nové heslo</label>
-
-                  <div className={styles.passwordField}>
-                    <input
-                      id="new-password"
-                      type={showPassword ? "text" : "password"}
-                      autoComplete="new-password"
-                      placeholder="Alespoň 8 znaků"
-                      value={password}
-                      onChange={(event) => setPassword(event.target.value)}
-                      minLength={8}
-                      disabled={submitting}
-                      required
-                    />
-
-                    <button
-                      type="button"
-                      className={styles.passwordToggle}
-                      onClick={() => setShowPassword((previous) => !previous)}
-                    >
-                      {showPassword ? "Skrýt" : "Ukázat"}
-                    </button>
-                  </div>
+                  <label htmlFor="current-password">
+                    Současné heslo
+                  </label>
+                  <input
+                    id="current-password"
+                    type="password"
+                    autoComplete="current-password"
+                    placeholder="Zadej současné heslo"
+                    value={currentPassword}
+                    onChange={(event) =>
+                      setCurrentPassword(event.target.value)
+                    }
+                    disabled={submitting}
+                    required
+                  />
                 </div>
 
                 <div className={styles.field}>
-                  <label htmlFor="confirm-password">Nové heslo znovu</label>
+                  <label htmlFor="new-password">Nové heslo</label>
+                  <input
+                    id="new-password"
+                    type="password"
+                    autoComplete="new-password"
+                    placeholder="Alespoň 8 znaků"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    minLength={8}
+                    disabled={submitting}
+                    required
+                  />
+                </div>
 
+                <div className={styles.field}>
+                  <label htmlFor="confirm-password">
+                    Zopakovat nové heslo
+                  </label>
                   <input
                     id="confirm-password"
-                    type={showPassword ? "text" : "password"}
+                    type="password"
                     autoComplete="new-password"
                     placeholder="Zopakuj nové heslo"
                     value={confirmPassword}
-                    onChange={(event) => setConfirmPassword(event.target.value)}
+                    onChange={(event) =>
+                      setConfirmPassword(event.target.value)
+                    }
                     disabled={submitting}
                     required
                   />
@@ -192,7 +230,7 @@ export default function ChangePasswordPage() {
                   disabled={submitting}
                 >
                   <span>
-                    {submitting ? "Ukládám..." : "Uložit nové heslo"}
+                    {submitting ? "Ověřuji a ukládám..." : "Změnit heslo"}
                   </span>
                   <span aria-hidden="true">→</span>
                 </button>
