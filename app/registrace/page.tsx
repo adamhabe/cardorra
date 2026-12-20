@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { createBrowserClient } from "@supabase/ssr";
 
 import styles from "../prihlaseni/login.module.css";
+import PasswordInput from "../prihlaseni/PasswordInput";
 
 function isValidCzechPhone(value: string) {
   const digits = value.replace(/\D/g, "");
@@ -25,10 +26,15 @@ export default function RegisterPage() {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [registered, setRegistered] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+
+  const passwordsMatch =
+    confirmPassword.length > 0 && password === confirmPassword;
+
+  const passwordsDoNotMatch =
+    confirmPassword.length > 0 && password !== confirmPassword;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -232,49 +238,43 @@ export default function RegisterPage() {
                     />
                   </div>
 
-                  <div className={styles.field}>
-                    <label htmlFor="register-password">Heslo</label>
+                  <PasswordInput
+                    id="register-password"
+                    label="Heslo"
+                    value={password}
+                    onChange={setPassword}
+                    placeholder="Alespoň 8 znaků"
+                    minLength={8}
+                    disabled={submitting}
+                    showStrength
+                  />
 
-                    <div className={styles.passwordField}>
-                      <input
-                        id="register-password"
-                        type={showPassword ? "text" : "password"}
-                        autoComplete="new-password"
-                        placeholder="Alespoň 8 znaků"
-                        value={password}
-                        onChange={(event) => setPassword(event.target.value)}
-                        disabled={submitting}
-                        minLength={8}
-                        required
-                      />
+                  <PasswordInput
+                    id="register-confirm"
+                    label="Heslo znovu"
+                    value={confirmPassword}
+                    onChange={setConfirmPassword}
+                    placeholder="Zopakuj heslo"
+                    disabled={submitting}
+                  />
 
-                      <button
-                        type="button"
-                        className={styles.passwordToggle}
-                        onClick={() => setShowPassword((previous) => !previous)}
-                        aria-label={
-                          showPassword ? "Skrýt heslo" : "Zobrazit heslo"
-                        }
-                      >
-                        {showPassword ? "Skrýt" : "Ukázat"}
-                      </button>
+                  {passwordsMatch && (
+                    <div
+                      className={`${styles.passwordMatch} ${styles.passwordMatchSuccess}`}
+                      role="status"
+                    >
+                      Hesla se shodují.
                     </div>
-                  </div>
+                  )}
 
-                  <div className={styles.field}>
-                    <label htmlFor="register-confirm">Heslo znovu</label>
-
-                    <input
-                      id="register-confirm"
-                      type={showPassword ? "text" : "password"}
-                      autoComplete="new-password"
-                      placeholder="Zopakuj heslo"
-                      value={confirmPassword}
-                      onChange={(event) => setConfirmPassword(event.target.value)}
-                      disabled={submitting}
-                      required
-                    />
-                  </div>
+                  {passwordsDoNotMatch && (
+                    <div
+                      className={`${styles.passwordMatch} ${styles.passwordMatchError}`}
+                      role="status"
+                    >
+                      Hesla se zatím neshodují.
+                    </div>
+                  )}
 
                   {errorMessage && (
                     <div className={styles.error} role="alert">

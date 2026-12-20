@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -7,13 +6,13 @@ import { FormEvent, useEffect, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 
 import styles from "./login.module.css";
+import PasswordInput from "./PasswordInput";
 
 export default function LoginPage() {
   const router = useRouter();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
@@ -137,35 +136,15 @@ export default function LoginPage() {
                 />
               </div>
 
-              <div className={styles.field}>
-                <div className={styles.labelRow}>
-                  <label htmlFor="password">Heslo</label>
-                </div>
-
-                <div className={styles.passwordField}>
-                  <input
-                    id="password"
-                    type={showPassword ? "text" : "password"}
-                    name="password"
-                    autoComplete="current-password"
-                    placeholder="Zadej své heslo"
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    disabled={submitting}
-                    required
-                  />
-
-                  <button
-                    type="button"
-                    className={styles.passwordToggle}
-                    onClick={() => setShowPassword((previous) => !previous)}
-                    aria-label={showPassword ? "Skrýt heslo" : "Zobrazit heslo"}
-                    aria-pressed={showPassword}
-                  >
-                    {showPassword ? "Skrýt" : "Ukázat"}
-                  </button>
-                </div>
-              </div>
+              <PasswordInput
+                id="password"
+                label="Heslo"
+                value={password}
+                onChange={setPassword}
+                placeholder="Zadej své heslo"
+                autoComplete="current-password"
+                disabled={submitting}
+              />
 
               <div className={styles.bottom} style={{ marginTop: "-10px" }}>
                 <Link href="/reset-hesla">

@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -7,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { createBrowserClient } from "@supabase/ssr";
 
 import styles from "../prihlaseni/login.module.css";
+import PasswordInput from "../prihlaseni/PasswordInput";
 
 export default function ChangePasswordPage() {
   const router = useRouter();
@@ -19,6 +19,12 @@ export default function ChangePasswordPage() {
   const [submitting, setSubmitting] = useState(false);
   const [userEmail, setUserEmail] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
+
+  const passwordsMatch =
+    confirmPassword.length > 0 && password === confirmPassword;
+
+  const passwordsDoNotMatch =
+    confirmPassword.length > 0 && password !== confirmPassword;
 
   useEffect(() => {
     async function checkSession() {
@@ -110,7 +116,9 @@ export default function ChangePasswordPage() {
         console.error("PASSWORD UPDATE ERROR:", updateError);
 
         setErrorMessage(
-          "Nové heslo se nepodařilo uložit. Zkus to prosím znovu."
+          updateError.message.includes("different from the old password")
+            ? "Nové heslo musí být jiné než současné."
+            : "Nové heslo se nepodařilo uložit. Zkus to prosím znovu."
         );
         return;
       }
@@ -167,56 +175,53 @@ export default function ChangePasswordPage() {
               <p>Ověřuji přístup k účtu...</p>
             ) : (
               <form onSubmit={handleSubmit} className={styles.form}>
-                <div className={styles.field}>
-                  <label htmlFor="current-password">
-                    Současné heslo
-                  </label>
-                  <input
-                    id="current-password"
-                    type="password"
-                    autoComplete="current-password"
-                    placeholder="Zadej současné heslo"
-                    value={currentPassword}
-                    onChange={(event) =>
-                      setCurrentPassword(event.target.value)
-                    }
-                    disabled={submitting}
-                    required
-                  />
-                </div>
+                <PasswordInput
+                  id="current-password"
+                  label="Současné heslo"
+                  value={currentPassword}
+                  onChange={setCurrentPassword}
+                  placeholder="Zadej současné heslo"
+                  autoComplete="current-password"
+                  disabled={submitting}
+                />
 
-                <div className={styles.field}>
-                  <label htmlFor="new-password">Nové heslo</label>
-                  <input
-                    id="new-password"
-                    type="password"
-                    autoComplete="new-password"
-                    placeholder="Alespoň 8 znaků"
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    minLength={8}
-                    disabled={submitting}
-                    required
-                  />
-                </div>
+                <PasswordInput
+                  id="new-password"
+                  label="Nové heslo"
+                  value={password}
+                  onChange={setPassword}
+                  placeholder="Alespoň 8 znaků"
+                  minLength={8}
+                  disabled={submitting}
+                  showStrength
+                />
 
-                <div className={styles.field}>
-                  <label htmlFor="confirm-password">
-                    Zopakovat nové heslo
-                  </label>
-                  <input
-                    id="confirm-password"
-                    type="password"
-                    autoComplete="new-password"
-                    placeholder="Zopakuj nové heslo"
-                    value={confirmPassword}
-                    onChange={(event) =>
-                      setConfirmPassword(event.target.value)
-                    }
-                    disabled={submitting}
-                    required
-                  />
-                </div>
+                <PasswordInput
+                  id="confirm-password"
+                  label="Zopakovat nové heslo"
+                  value={confirmPassword}
+                  onChange={setConfirmPassword}
+                  placeholder="Zopakuj nové heslo"
+                  disabled={submitting}
+                />
+
+                {passwordsMatch && (
+                  <div
+                    className={`${styles.passwordMatch} ${styles.passwordMatchSuccess}`}
+                    role="status"
+                  >
+                    Hesla se shodují.
+                  </div>
+                )}
+
+                {passwordsDoNotMatch && (
+                  <div
+                    className={`${styles.passwordMatch} ${styles.passwordMatchError}`}
+                    role="status"
+                  >
+                    Hesla se zatím neshodují.
+                  </div>
+                )}
 
                 {errorMessage && (
                   <div className={styles.error} role="alert">

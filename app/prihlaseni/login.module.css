@@ -452,3 +452,134 @@
     font-size: 38px;
   }
 }
+/* HESLA – vlastní tlačítko pro zobrazení */
+
+.passwordField {
+  position: relative;
+  width: 100%;
+}
+
+.passwordField input {
+  padding-right: 55px;
+}
+
+.passwordToggle {
+  position: absolute;
+  top: 50%;
+  right: 13px;
+  transform: translateY(-50%);
+
+  width: 34px;
+  height: 34px;
+  padding: 7px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #969d95;
+
+  cursor: pointer;
+  transition: color 0.2s ease, background 0.2s ease;
+}
+
+.passwordToggle:hover:not(:disabled) {
+  color: var(--accent);
+  background: #252b21;
+}
+
+.passwordToggle:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.passwordToggle svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Kontrola síly hesla */
+
+.passwordStrength {
+  margin-top: 11px;
+}
+
+.passwordStrengthHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.passwordStrengthHeader strong {
+  color: #e1e5dc;
+  font-size: 11px;
+}
+
+.passwordStrengthBars {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  margin-top: 8px;
+}
+
+.passwordStrengthBars span {
+  height: 4px;
+  border-radius: 10px;
+  background: #343a32;
+  transition: background 0.2s ease;
+}
+
+.passwordStrengthBars span.passwordStrengthActive {
+  background: var(--accent);
+}
+
+.passwordStrength p {
+  margin: 7px 0 0;
+  color: #858d81;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+/* Shoda hesel a úspěšné hlášení */
+
+.passwordMatch {
+  margin-top: 8px;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.passwordMatchSuccess {
+  color: var(--accent);
+}
+
+.passwordMatchError {
+  color: #ff9da3;
+}
+
+.profileSuccess {
+  padding: 13px 15px;
+  border: 1px solid #405b31;
+  border-radius: 7px;
+  background: #1b2617;
+  color: #c4f5a1;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* Skrytí případného nativního tlačítka prohlížeče */
+
+.passwordField input::-ms-reveal,
+.passwordField input::-ms-clear {
+  display: none;
+}
