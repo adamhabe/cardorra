@@ -53,20 +53,20 @@ export async function GET() {
       {
         profile: {
           firstName:
-            profile?.first_name ??
-            user.user_metadata?.first_name ??
+            profile?.first_name ||
+            user.user_metadata?.first_name ||
             "",
 
           lastName:
-            profile?.last_name ??
-            user.user_metadata?.last_name ??
+            profile?.last_name ||
+            user.user_metadata?.last_name ||
             "",
 
           email: user.email ?? "",
 
           phone:
-            profile?.phone ??
-            user.user_metadata?.phone ??
+            profile?.phone ||
+            user.user_metadata?.phone ||
             "",
         },
       },

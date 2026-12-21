@@ -1,10 +1,10 @@
-
 import "server-only";
 
 import { createHash, randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { createCustomerServerClient } from "../../../lib/supabase/customer-server";
+import { sendOrderConfirmationEmail } from "../../../lib/email/send-order-confirmation";
 
 export const runtime = "nodejs";
 
@@ -426,12 +426,6 @@ export async function POST(request: Request) {
 
     /*
      * ATOMICKÉ VYTVOŘENÍ OBJEDNÁVKY
-     *
-     * V3 současně:
-     * - vytvoří objednávku,
-     * - odečte sklad,
-     * - vloží položky,
-     * - přiřadí objednávku k účtu.
      */
 
     const {
@@ -507,6 +501,40 @@ export async function POST(request: Request) {
       console.error("ORDER TOKEN ERROR:", tokenError);
     }
 
+    const orderToken = createdOrder?.customer_token || null;
+
+    /*
+     * POTVRZOVACÍ E-MAIL
+     *
+     * Případná chyba e-mailu nesmí zrušit
+     * již úspěšně vytvořenou objednávku.
+     */
+
+    await sendOrderConfirmationEmail({
+      customerName,
+      customerEmail,
+      orderNumber: result.order_number,
+      orderToken,
+
+      items: verifiedItems.map((item) => ({
+        name: item.name,
+        price: item.price,
+        quantity: item.quantity,
+      })),
+
+      productsPrice,
+      shippingPrice,
+      totalPrice: finalPrice,
+
+      shippingMethod: shipping,
+      shippingPointName:
+        shipping === "pickup" ? shippingPointName : undefined,
+
+      street: shipping === "address" ? street : undefined,
+      city: shipping === "address" ? city : undefined,
+      zip: shipping === "address" ? zip : undefined,
+    });
+
     /*
      * ÚSPĚŠNÁ OBJEDNÁVKA
      */
@@ -515,7 +543,7 @@ export async function POST(request: Request) {
       {
         success: true,
         orderNumber: result.order_number,
-        orderToken: createdOrder?.customer_token || null,
+        orderToken,
         paymentMethod: "cod",
         paymentStatus: "pending",
         productsPrice,
