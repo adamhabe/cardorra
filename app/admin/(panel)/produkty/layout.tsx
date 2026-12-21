@@ -1,3 +1,4 @@
+
 import type {
   ReactNode,
 } from "react";
@@ -5,13 +6,10 @@ import type {
 import "./products.css";
 import "./image-upload.css";
 
-
 export default function ProductsLayout({
   children,
 }: {
   children: ReactNode;
 }) {
-
   return children;
-
 }

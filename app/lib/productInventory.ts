@@ -92,22 +92,12 @@ function getSupabaseClient() {
 }
 
 
-
 export async function getProductsWithLiveStock():
   Promise<ProductWithLiveStock[]> {
 
   const supabase =
     getSupabaseClient();
 
-
-  /*
-    ==========================
-    PRODUKTOVÝ KATALOG
-    ==========================
-
-    Název, cena, popisy atd.
-    se teď berou ze Supabase.
-  */
 
   const {
     data: productRows,
@@ -124,7 +114,6 @@ export async function getProductsWithLiveStock():
         set_name,
         price,
         old_price,
-        stock,
         badge,
         image,
         emoji,
@@ -142,23 +131,20 @@ export async function getProductsWithLiveStock():
       .order(
         "sort_order",
         {
-          ascending:
-            true,
+          ascending: true,
         }
       )
       .order(
         "created_at",
         {
-          ascending:
-            false,
+          ascending: false,
         }
       );
 
 
   if (productsError) {
 
-    const error = console.error;
-    error(
+    console.error(
       "PRODUCT DATABASE ERROR:",
       productsError
     );
@@ -168,21 +154,12 @@ export async function getProductsWithLiveStock():
   }
 
 
-
-  /*
-    ==========================
-    LIVE SKLAD
-    ==========================
-  */
-
   const {
     data: inventoryRows,
     error: inventoryError,
   } =
     await supabase
-      .from(
-        "product_inventory"
-      )
+      .from("product_inventory")
       .select(
         "product_slug, stock"
       );
@@ -195,38 +172,28 @@ export async function getProductsWithLiveStock():
       inventoryError
     );
 
+    // Při chybě skladu raději nezobrazíme
+    // produkty se zastaralými skladovými údaji.
+    return [];
+
   }
 
 
-
   const inventory =
-    new Map<
-      string,
-      number
-    >();
+    new Map<string, number>();
 
 
   for (
-    const row of
-    inventoryRows ?? []
+    const row of inventoryRows ?? []
   ) {
 
     inventory.set(
       row.product_slug,
-      Number(
-        row.stock ?? 0
-      )
+      Number(row.stock ?? 0)
     );
 
   }
 
-
-
-  /*
-    ==========================
-    DATABASE → SHOP FORMAT
-    ==========================
-  */
 
   return (
     productRows ?? []
@@ -252,34 +219,20 @@ export async function getProductsWithLiveStock():
         product.set_name,
 
       price:
-        Number(
-          product.price
-        ),
+        Number(product.price),
 
       oldPrice:
-        product.old_price !==
-        null
-          ? Number(
-              product.old_price
-            )
+        product.old_price !== null
+          ? Number(product.old_price)
           : undefined,
 
-      /*
-        product_inventory je zatím
-        hlavní zdroj skladu.
-      */
-
+      // Jediný zdroj skladových hodnot.
+      // Pokud záznam chybí, produkt má 0 ks.
       stock:
-        inventory.get(
-          product.slug
-        ) ??
-        Number(
-          product.stock ?? 0
-        ),
+        inventory.get(product.slug) ?? 0,
 
       badge:
-        product.badge ||
-        undefined,
+        product.badge || undefined,
 
       image:
         product.image || "",
@@ -288,37 +241,24 @@ export async function getProductsWithLiveStock():
         product.emoji || "🎴",
 
       shortDescription:
-        product.short_description ||
-        "",
+        product.short_description || "",
 
       description:
-        product.description ||
-        "",
+        product.description || "",
 
       contents:
-        Array.isArray(
-          product.contents
-        )
-          ? product.contents.map(
-              String
-            )
+        Array.isArray(product.contents)
+          ? product.contents.map(String)
           : [],
 
       active:
-        Boolean(
-          product.active
-        ),
+        Boolean(product.active),
 
       featured:
-        Boolean(
-          product.featured
-        ),
+        Boolean(product.featured),
 
       sortOrder:
-        Number(
-          product.sort_order ??
-          0
-        ),
+        Number(product.sort_order ?? 0),
 
     })
   );
@@ -326,13 +266,11 @@ export async function getProductsWithLiveStock():
 }
 
 
-
 export async function getProductWithLiveStock(
   slug: string
 ):
   Promise<
-    ProductWithLiveStock |
-    undefined
+    ProductWithLiveStock | undefined
   > {
 
   const products =
@@ -341,8 +279,7 @@ export async function getProductWithLiveStock(
 
   return products.find(
     (product) =>
-      product.slug ===
-      slug
+      product.slug === slug
   );
 
 }

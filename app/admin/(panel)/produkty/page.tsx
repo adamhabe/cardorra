@@ -1,3 +1,4 @@
+
 import Link from "next/link";
 
 import {
@@ -56,15 +57,13 @@ export default async function ProductsPage({
       .order(
         "sort_order",
         {
-          ascending:
-            true,
+          ascending: true,
         }
       )
       .order(
         "created_at",
         {
-          ascending:
-            false,
+          ascending: false,
         }
       );
 
@@ -81,8 +80,7 @@ export default async function ProductsPage({
 
 
   if (
-    status ===
-    "active"
+    status === "active"
   ) {
 
     query =
@@ -95,8 +93,7 @@ export default async function ProductsPage({
 
 
   if (
-    status ===
-    "hidden"
+    status === "hidden"
   ) {
 
     query =
@@ -117,9 +114,7 @@ export default async function ProductsPage({
       query,
 
       supabase
-        .from(
-          "product_inventory"
-        )
+        .from("product_inventory")
         .select(
           "product_slug, stock"
         ),
@@ -127,17 +122,32 @@ export default async function ProductsPage({
     ]);
 
 
+  if (productsResult.error) {
+
+    throw new Error(
+      `Nepodařilo se načíst produkty: ${productsResult.error.message}`
+    );
+
+  }
+
+
+  if (inventoryResult.error) {
+
+    throw new Error(
+      `Nepodařilo se načíst sklad: ${inventoryResult.error.message}`
+    );
+
+  }
+
+
   const inventoryMap =
     new Map(
       (
-        inventoryResult.data ||
-        []
+        inventoryResult.data || []
       ).map(
         (row) => [
           row.product_slug,
-          Number(
-            row.stock || 0
-          ),
+          Number(row.stock ?? 0),
         ]
       )
     );
@@ -145,26 +155,26 @@ export default async function ProductsPage({
 
   const products =
     (
-      productsResult.data ||
-      []
+      productsResult.data || []
     ).map(
       (product) => ({
+
         ...product,
 
+        // Jediný zdroj skladových hodnot.
+        // Pokud záznam chybí, zobrazíme 0 ks.
         liveStock:
           inventoryMap.get(
             product.slug
-          ) ??
-          Number(
-            product.stock ||
-            0
-          ),
+          ) ?? 0,
+
       })
     );
 
 
   const {
     data: allProducts,
+    error: allProductsError,
   } =
     await supabase
       .from("products")
@@ -173,17 +183,24 @@ export default async function ProductsPage({
       );
 
 
+  if (allProductsError) {
+
+    throw new Error(
+      `Nepodařilo se načíst přehled produktů: ${allProductsError.message}`
+    );
+
+  }
+
+
   const total =
-    allProducts?.length ||
-    0;
+    allProducts?.length || 0;
 
 
   const active =
     allProducts?.filter(
       (item) =>
         item.active
-    ).length ||
-    0;
+    ).length || 0;
 
 
   const totalStock =
@@ -257,14 +274,14 @@ export default async function ProductsPage({
 
 
 
-      {params.imported ===
-        "1" && (
+      {params.imported === "1" && (
 
         <div className="productSuccess">
           Současný katalog byl úspěšně importován.
         </div>
 
       )}
+
 
 
       {params.saved && (
@@ -274,6 +291,7 @@ export default async function ProductsPage({
         </div>
 
       )}
+
 
 
       {params.error && (
@@ -362,9 +380,7 @@ export default async function ProductsPage({
 
             <select
               name="status"
-              defaultValue={
-                status
-              }
+              defaultValue={status}
             >
 
               <option value="all">
@@ -392,9 +408,7 @@ export default async function ProductsPage({
           {total === 0 && (
 
             <form
-              action={
-                importCurrentCatalog
-              }
+              action={importCurrentCatalog}
             >
 
               <button
@@ -412,8 +426,7 @@ export default async function ProductsPage({
 
 
 
-        {products.length ===
-        0 ? (
+        {products.length === 0 ? (
 
           <div className="productAdminEmpty">
 
@@ -434,9 +447,7 @@ export default async function ProductsPage({
             {total === 0 && (
 
               <form
-                action={
-                  importCurrentCatalog
-                }
+                action={importCurrentCatalog}
               >
 
                 <button
@@ -490,9 +501,7 @@ export default async function ProductsPage({
 
                 <div
                   className="productAdminRow"
-                  key={
-                    product.id
-                  }
+                  key={product.id}
                 >
 
                   <div className="productAdminIdentity">
@@ -502,9 +511,7 @@ export default async function ProductsPage({
                       {product.image ? (
 
                         <img
-                          src={
-                            product.image
-                          }
+                          src={product.image}
                           alt=""
                         />
 
@@ -562,8 +569,7 @@ export default async function ProductsPage({
 
                   <strong
                     className={
-                      product.liveStock <=
-                      2
+                      product.liveStock <= 2
                         ? "productLowStock"
                         : ""
                     }
@@ -606,4 +612,5 @@ export default async function ProductsPage({
 
     </main>
   );
+
 }

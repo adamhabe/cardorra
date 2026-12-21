@@ -1,3 +1,4 @@
+
 import Link from "next/link";
 
 import type {
@@ -14,96 +15,68 @@ import {
 
 import AdminNav from "./AdminNav";
 
-
 export default async function AdminPanelLayout({
   children,
 }: {
   children: ReactNode;
 }) {
-
-  const admin =
-    await requireAdmin();
-
+  const admin = await requireAdmin();
 
   return (
     <div className="adminShell">
-
       <aside className="adminSidebar">
-
         <div>
-
           <Link
             href="/admin"
             className="adminSidebarBrand"
           >
-            TCG<span>VAULT</span>
+            Card<span>orra</span>
           </Link>
 
           <div className="adminSidebarLabel">
             ADMIN PANEL
           </div>
-
         </div>
-
 
         <AdminNav />
 
-
         <div className="adminSidebarBottom">
-
           <div className="adminAccount">
-
             <div className="adminAvatar">
               A
             </div>
 
             <div>
-
-              <strong>
-                Admin
-              </strong>
+              <strong>Admin</strong>
 
               <span>
                 {admin.email}
               </span>
-
             </div>
-
           </div>
 
-
           <form action={logout}>
-
             <button
               type="submit"
               className="adminLogout"
             >
               Odhlásit se
             </button>
-
           </form>
-
         </div>
-
       </aside>
 
-
       <div className="adminContent">
-
         <header className="adminTopbar">
-
           <div>
-
             <span className="adminTopLabel">
-              TCG VAULT
+              CARDORRA
             </span>
 
             <strong>
               Administrace
             </strong>
-
           </div>
-
 
           <Link
             href="/"
@@ -112,14 +85,10 @@ export default async function AdminPanelLayout({
           >
             Otevřít shop ↗
           </Link>
-
         </header>
 
-
         {children}
-
       </div>
-
     </div>
   );
 }
