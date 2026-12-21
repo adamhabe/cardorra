@@ -1,4 +1,3 @@
-
 import { NextResponse } from "next/server";
 
 import { createClient } from "../../../../lib/supabase/server";
@@ -158,6 +157,53 @@ async function readLimitedBody(request: Request): Promise<Uint8Array> {
 
 export async function POST(request: Request) {
   try {
+    /*
+      =========================
+      OCHRANA PROTI CSRF
+      =========================
+    */
+
+    const origin = request.headers.get("origin");
+
+    if (!origin) {
+      return NextResponse.json(
+        {
+          error: "Chybí Origin hlavička.",
+        },
+        {
+          status: 403,
+        }
+      );
+    }
+
+    let requestOrigin: string;
+    let expectedOrigin: string;
+
+    try {
+      requestOrigin = new URL(origin).origin;
+      expectedOrigin = new URL(request.url).origin;
+    } catch {
+      return NextResponse.json(
+        {
+          error: "Neplatný původ požadavku.",
+        },
+        {
+          status: 403,
+        }
+      );
+    }
+
+    if (requestOrigin !== expectedOrigin) {
+      return NextResponse.json(
+        {
+          error: "Požadavek pochází z nepovoleného zdroje.",
+        },
+        {
+          status: 403,
+        }
+      );
+    }
+
     /*
       =========================
       ADMIN KONTROLA
