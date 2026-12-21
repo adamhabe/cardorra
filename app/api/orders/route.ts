@@ -1,3 +1,4 @@
+
 import "server-only";
 
 import { createHash, randomUUID } from "node:crypto";
@@ -7,6 +8,8 @@ import { createCustomerServerClient } from "../../../lib/supabase/customer-serve
 import { sendOrderConfirmationEmail } from "../../../lib/email/send-order-confirmation";
 
 export const runtime = "nodejs";
+
+const MAX_REQUEST_SIZE = 64 * 1024;
 
 type IncomingOrderItem = {
   slug: string;
@@ -65,6 +68,102 @@ function getClientIp(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    /*
+     * KONTROLA VELIKOSTI POŽADAVKU
+     */
+
+    const contentLength = request.headers.get("content-length");
+
+    if (contentLength !== null) {
+      const parsedLength = Number(contentLength);
+
+      if (
+        !Number.isSafeInteger(parsedLength) ||
+        parsedLength < 0
+      ) {
+        return NextResponse.json(
+          { error: "Neplatná velikost požadavku." },
+          { status: 400 }
+        );
+      }
+
+      if (parsedLength > MAX_REQUEST_SIZE) {
+        return NextResponse.json(
+          { error: "Požadavek je příliš velký." },
+          { status: 413 }
+        );
+      }
+    }
+
+    const contentType = request.headers.get("content-type") || "";
+
+    if (!contentType.toLowerCase().includes("application/json")) {
+      return NextResponse.json(
+        { error: "Neplatný formát požadavku." },
+        { status: 415 }
+      );
+    }
+
+    if (!request.body) {
+      return NextResponse.json(
+        { error: "Chybí obsah požadavku." },
+        { status: 400 }
+      );
+    }
+
+    const reader = request.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let totalSize = 0;
+
+    while (true) {
+      const { done, value } = await reader.read();
+
+      if (done) break;
+
+      totalSize += value.byteLength;
+
+      if (totalSize > MAX_REQUEST_SIZE) {
+        await reader.cancel();
+
+        return NextResponse.json(
+          { error: "Požadavek je příliš velký." },
+          { status: 413 }
+        );
+      }
+
+      chunks.push(value);
+    }
+
+    const bodyBytes = new Uint8Array(totalSize);
+    let offset = 0;
+
+    for (const chunk of chunks) {
+      bodyBytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+
+    let body: OrderRequest;
+
+    try {
+      const bodyText = new TextDecoder("utf-8", {
+        fatal: true,
+      }).decode(bodyBytes);
+
+      body = JSON.parse(bodyText) as OrderRequest;
+    } catch {
+      return NextResponse.json(
+        { error: "Požadavek neobsahuje platný JSON." },
+        { status: 400 }
+      );
+    }
+
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json(
+        { error: "Neplatná objednávka." },
+        { status: 400 }
+      );
+    }
+
     const supabaseUrl = process.env.SUPABASE_URL;
     const supabaseSecretKey = process.env.SUPABASE_SECRET_KEY;
 
@@ -134,19 +233,6 @@ export async function POST(request: Request) {
             "Retry-After": "900",
           },
         }
-      );
-    }
-
-    /*
-     * REQUEST
-     */
-
-    const body: OrderRequest = await request.json();
-
-    if (!body || typeof body !== "object") {
-      return NextResponse.json(
-        { error: "Neplatná objednávka." },
-        { status: 400 }
       );
     }
 
@@ -289,7 +375,7 @@ export async function POST(request: Request) {
 
       const slug = item.slug.trim();
 
-      if (!slug) {
+      if (!slug || slug.length > 200) {
         return NextResponse.json(
           { error: "Objednávka obsahuje neplatný produkt." },
           { status: 400 }
@@ -386,8 +472,6 @@ export async function POST(request: Request) {
 
     /*
      * OVĚŘENÍ PŘIHLÁŠENÉHO ZÁKAZNÍKA
-     *
-     * ID účtu nikdy nepřebíráme z request body.
      */
 
     let customerUserId: string | null = null;
@@ -505,9 +589,6 @@ export async function POST(request: Request) {
 
     /*
      * POTVRZOVACÍ E-MAIL
-     *
-     * Případná chyba e-mailu nesmí zrušit
-     * již úspěšně vytvořenou objednávku.
      */
 
     await sendOrderConfirmationEmail({
