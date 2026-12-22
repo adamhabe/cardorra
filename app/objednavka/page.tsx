@@ -14,6 +14,10 @@ import {
   useCart,
 } from "../components/CartProvider";
 
+import PacketaPickupSelector, {
+  type PacketaPickupPoint,
+} from "../components/PacketaPickupSelector";
+
 
 function isValidCzechPhone(value: string) {
   const digits = value.replace(/\D/g, "");
@@ -40,10 +44,13 @@ export default function CheckoutPage() {
     cartLoaded,
   } = useCart();
 
-  const [shipping, setShipping] = useState("address");
+  const [shipping, setShipping] = useState<"address" | "pickup">("address");
   const [payment, setPayment] = useState("cod");
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+
+  const [shippingPoint, setShippingPoint] =
+    useState<PacketaPickupPoint | null>(null);
 
   // Údaje zákazníka – přihlášenému se předvyplní.
   const [customerName, setCustomerName] = useState("");
@@ -102,7 +109,7 @@ export default function CheckoutPage() {
   const shippingPrice =
     shipping === "address"
       ? 109
-      : 0;
+      : 79;
 
 
   /*
@@ -139,6 +146,12 @@ export default function CheckoutPage() {
 
     setSubmitting(true);
     setErrorMessage("");
+
+    if (shipping === "pickup" && !shippingPoint) {
+      setErrorMessage("Nejdříve vyber výdejní místo.");
+      setSubmitting(false);
+      return;
+    }
 
     const form = new FormData(event.currentTarget);
 
@@ -198,18 +211,6 @@ export default function CheckoutPage() {
 
     /*
       ==========================
-      PACKETA
-      ==========================
-    */
-
-    const shippingPoint = {
-      id: "",
-      name: "",
-    };
-
-
-    /*
-      ==========================
       PAYLOAD
       ==========================
     */
@@ -217,7 +218,12 @@ export default function CheckoutPage() {
     const payload = {
       customer,
       shipping,
-      shippingPoint,
+
+      shippingPoint:
+        shipping === "pickup"
+          ? shippingPoint
+          : undefined,
+
       payment,
       items,
       productsPrice: totalPrice,
@@ -598,39 +604,56 @@ export default function CheckoutPage() {
 
               <div className="shippingOptions">
 
-                <div className="shippingOption disabledOption">
+                <label
+                  className={
+                    shipping === "pickup"
+                      ? "shippingOption selected"
+                      : "shippingOption"
+                  }
+                >
                   <input
                     type="radio"
                     name="shipping"
                     value="pickup"
-                    disabled
+                    checked={shipping === "pickup"}
+                    onChange={() => {
+                      setShipping("pickup");
+                      setShippingPoint(null);
+                    }}
                   />
 
                   <div>
                     <strong>
-                      Výdejní místo
+                      Výdejní místo / Z-BOX
                     </strong>
 
                     <span>
-                      Zásilkovna / Packeta – připravujeme
+                      Zásilkovna – vyber si místo na mapě
                     </span>
                   </div>
 
                   <b>
-                    Brzy
+                    79 Kč
                   </b>
-                </div>
+                </label>
 
 
-                <label className="shippingOption selected">
+                <label
+                  className={
+                    shipping === "address"
+                      ? "shippingOption selected"
+                      : "shippingOption"
+                  }
+                >
                   <input
                     type="radio"
                     name="shipping"
                     value="address"
                     checked={shipping === "address"}
-                    onChange={() =>
-                      setShipping("address")
-                    }
+                    onChange={() => {
+                      setShipping("address");
+                      setShippingPoint(null);
+                    }}
                   />
 
                   <div>
@@ -649,6 +672,15 @@ export default function CheckoutPage() {
                 </label>
 
               </div>
+
+
+              {shipping === "pickup" && (
+                <PacketaPickupSelector
+                  selectedPoint={shippingPoint}
+                  onSelect={setShippingPoint}
+                />
+              )}
+
             </section>
 
 

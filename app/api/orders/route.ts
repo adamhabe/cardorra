@@ -11,6 +11,9 @@ export const runtime = "nodejs";
 
 const MAX_REQUEST_SIZE = 64 * 1024;
 
+const PACKETA_VALIDATION_URL =
+  "https://widget.packeta.com/v6/pps/api/widget/v1/validate";
+
 type IncomingOrderItem = {
   slug: string;
   quantity: number;
@@ -32,6 +35,14 @@ type OrderRequest = {
   };
   payment: string;
   items: IncomingOrderItem[];
+};
+
+type PacketaValidationResponse = {
+  isValid?: boolean;
+  point?: {
+    name?: string;
+  };
+  errors?: unknown;
 };
 
 function cleanText(value: unknown, maxLength: number) {
@@ -64,6 +75,99 @@ function getClientIp(request: Request) {
     request.headers.get("x-real-ip");
 
   return forwarded?.split(",")[0]?.trim() || null;
+}
+
+async function validatePacketaPickupPoint(pointId: string) {
+  const apiKey = process.env.PACKETA_API_KEY;
+
+  if (!apiKey) {
+    return {
+      success: false as const,
+      unavailable: true,
+      name: "",
+    };
+  }
+
+  try {
+    const response = await fetch(
+      PACKETA_VALIDATION_URL,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        cache: "no-store",
+        signal: AbortSignal.timeout(10000),
+        body: JSON.stringify({
+          apiKey,
+          point: {
+            id: pointId,
+          },
+          options: {
+            country: "cz",
+            vendors: [
+              { country: "cz" },
+              { country: "cz", group: "zbox" },
+            ],
+            cashOnDelivery: true,
+          },
+        }),
+      }
+    );
+
+    let result: PacketaValidationResponse;
+
+    try {
+      result = await response.json();
+    } catch {
+      console.error("PACKETA VALIDATION INVALID RESPONSE");
+
+      return {
+        success: false as const,
+        unavailable: true,
+        name: "",
+      };
+    }
+
+    if (!response.ok) {
+      console.error(
+        "PACKETA VALIDATION HTTP ERROR:",
+        response.status
+      );
+
+      return {
+        success: false as const,
+        unavailable: true,
+        name: "",
+      };
+    }
+
+    if (
+      result.isValid !== true ||
+      typeof result.point?.name !== "string" ||
+      !result.point.name.trim()
+    ) {
+      return {
+        success: false as const,
+        unavailable: false,
+        name: "",
+      };
+    }
+
+    return {
+      success: true as const,
+      unavailable: false,
+      name: cleanText(result.point.name, 300),
+    };
+  } catch (error) {
+    console.error("PACKETA VALIDATION ERROR:", error);
+
+    return {
+      success: false as const,
+      unavailable: true,
+      name: "",
+    };
+  }
 }
 
 export async function POST(request: Request) {
@@ -304,16 +408,47 @@ export async function POST(request: Request) {
     }
 
     const shippingPointId = cleanText(body.shippingPoint?.id, 100);
-    const shippingPointName = cleanText(body.shippingPoint?.name, 300);
 
-    if (
-      shipping === "pickup" &&
-      (!shippingPointId || !shippingPointName)
-    ) {
-      return NextResponse.json(
-        { error: "Vyber prosím výdejní místo." },
-        { status: 400 }
+    let shippingPointName = "";
+
+    if (shipping === "pickup") {
+      if (!shippingPointId) {
+        return NextResponse.json(
+          { error: "Vyber prosím výdejní místo." },
+          { status: 400 }
+        );
+      }
+
+      /*
+       * OVĚŘENÍ VÝDEJNÍHO MÍSTA U PACKETY
+       */
+
+      const validation = await validatePacketaPickupPoint(
+        shippingPointId
       );
+
+      if (validation.unavailable) {
+        return NextResponse.json(
+          {
+            error:
+              "Ověření výdejního místa je momentálně nedostupné. Zkus to prosím později.",
+          },
+          { status: 503 }
+        );
+      }
+
+      if (!validation.success) {
+        return NextResponse.json(
+          {
+            error:
+              "Vybrané výdejní místo není platné. Vyber prosím jiné.",
+          },
+          { status: 400 }
+        );
+      }
+
+      // Název bereme výhradně z ověřené odpovědi Packety.
+      shippingPointName = validation.name;
     }
 
     /*
