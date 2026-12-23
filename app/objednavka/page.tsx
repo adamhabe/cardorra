@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -18,7 +17,6 @@ import PacketaPickupSelector, {
   type PacketaPickupPoint,
 } from "../components/PacketaPickupSelector";
 
-
 function isValidCzechPhone(value: string) {
   const digits = value.replace(/\D/g, "");
 
@@ -32,7 +30,6 @@ function isValidCzechPhone(value: string) {
 
   return digits.length === 9;
 }
-
 
 export default function CheckoutPage() {
   const router = useRouter();
@@ -56,7 +53,6 @@ export default function CheckoutPage() {
   const [customerName, setCustomerName] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
-
 
   useEffect(() => {
     let cancelled = false;
@@ -99,7 +95,6 @@ export default function CheckoutPage() {
     };
   }, []);
 
-
   /*
     ==========================
     DOPRAVA
@@ -111,7 +106,6 @@ export default function CheckoutPage() {
       ? 109
       : 79;
 
-
   /*
     ==========================
     CELKEM
@@ -120,14 +114,12 @@ export default function CheckoutPage() {
 
   const finalPrice = totalPrice + shippingPrice;
 
-
   function formatPrice(price: number) {
     return (
       new Intl.NumberFormat("cs-CZ").format(price) +
       " Kč"
     );
   }
-
 
   /*
     ==========================
@@ -168,7 +160,6 @@ export default function CheckoutPage() {
       return;
     }
 
-
     /*
       ==========================
       ZÁKAZNÍK
@@ -193,6 +184,13 @@ export default function CheckoutPage() {
             ).trim()
           : "",
 
+      houseNumber:
+        shipping === "address"
+          ? String(
+              form.get("houseNumber") || ""
+            ).trim()
+          : "",
+
       city:
         shipping === "address"
           ? String(
@@ -207,7 +205,6 @@ export default function CheckoutPage() {
             ).trim()
           : "",
     };
-
 
     /*
       ==========================
@@ -230,7 +227,6 @@ export default function CheckoutPage() {
       shippingPrice,
       finalPrice,
     };
-
 
     try {
       const response = await fetch(
@@ -256,7 +252,6 @@ export default function CheckoutPage() {
         return;
       }
 
-
       /*
         ==========================
         POSLEDNÍ OBJEDNÁVKA
@@ -277,7 +272,6 @@ export default function CheckoutPage() {
         })
       );
 
-
       /*
         ==========================
         VYČISTÍME KOŠÍK
@@ -285,7 +279,6 @@ export default function CheckoutPage() {
       */
 
       clearCart();
-
 
       /*
         ==========================
@@ -320,7 +313,6 @@ export default function CheckoutPage() {
     }
   }
 
-
   /*
     ==========================
     NAČÍTÁNÍ KOŠÍKU
@@ -350,7 +342,6 @@ export default function CheckoutPage() {
       </main>
     );
   }
-
 
   /*
     ==========================
@@ -404,10 +395,8 @@ export default function CheckoutPage() {
     );
   }
 
-
   return (
     <main>
-
       {/* =========================
           NAVIGACE
       ========================== */}
@@ -472,7 +461,6 @@ export default function CheckoutPage() {
         </div>
       </nav>
 
-
       {/* =========================
           CHECKOUT
       ========================== */}
@@ -493,14 +481,11 @@ export default function CheckoutPage() {
           </p>
         </div>
 
-
         <form
           className="checkoutLayout"
           onSubmit={handleSubmit}
         >
-
           <div className="checkoutForms">
-
             {/* =====================
                 01 KONTAKT
             ===================== */}
@@ -515,7 +500,6 @@ export default function CheckoutPage() {
               </h2>
 
               <div className="formGrid">
-
                 <div className="formField formFull">
                   <label htmlFor="name">
                     Jméno a příjmení
@@ -537,7 +521,6 @@ export default function CheckoutPage() {
                     required
                   />
                 </div>
-
 
                 <div className="formField">
                   <label htmlFor="email">
@@ -561,7 +544,6 @@ export default function CheckoutPage() {
                   />
                 </div>
 
-
                 <div className="formField">
                   <label htmlFor="phone">
                     Telefon
@@ -584,10 +566,8 @@ export default function CheckoutPage() {
                     required
                   />
                 </div>
-
               </div>
             </section>
-
 
             {/* =====================
                 02 DOPRAVA
@@ -603,7 +583,6 @@ export default function CheckoutPage() {
               </h2>
 
               <div className="shippingOptions">
-
                 <label
                   className={
                     shipping === "pickup"
@@ -637,7 +616,6 @@ export default function CheckoutPage() {
                   </b>
                 </label>
 
-
                 <label
                   className={
                     shipping === "address"
@@ -670,9 +648,7 @@ export default function CheckoutPage() {
                     109 Kč
                   </b>
                 </label>
-
               </div>
-
 
               {shipping === "pickup" && (
                 <PacketaPickupSelector
@@ -680,9 +656,7 @@ export default function CheckoutPage() {
                   onSelect={setShippingPoint}
                 />
               )}
-
             </section>
-
 
             {/* =====================
                 03 ADRESA
@@ -699,22 +673,37 @@ export default function CheckoutPage() {
                 </h2>
 
                 <div className="formGrid">
-
-                  <div className="formField formFull">
+                  <div className="formField">
                     <label htmlFor="street">
-                      Ulice a číslo
+                      Ulice
                     </label>
 
                     <input
                       id="street"
                       name="street"
                       type="text"
-                      placeholder="Karetní 123"
-                      autoComplete="street-address"
+                      placeholder="Hlavní"
+                      autoComplete="address-line1"
+                      maxLength={200}
                       required
                     />
                   </div>
 
+                  <div className="formField">
+                    <label htmlFor="houseNumber">
+                      Číslo popisné
+                    </label>
+
+                    <input
+                      id="houseNumber"
+                      name="houseNumber"
+                      type="text"
+                      placeholder="123"
+                      autoComplete="address-line2"
+                      maxLength={30}
+                      required
+                    />
+                  </div>
 
                   <div className="formField">
                     <label htmlFor="city">
@@ -731,7 +720,6 @@ export default function CheckoutPage() {
                     />
                   </div>
 
-
                   <div className="formField">
                     <label htmlFor="zip">
                       PSČ
@@ -746,11 +734,9 @@ export default function CheckoutPage() {
                       required
                     />
                   </div>
-
                 </div>
               </section>
             )}
-
 
             {/* =====================
                 04 PLATBA
@@ -766,7 +752,6 @@ export default function CheckoutPage() {
               </h2>
 
               <div className="shippingOptions">
-
                 <div className="shippingOption disabledOption">
                   <input
                     type="radio"
@@ -787,7 +772,6 @@ export default function CheckoutPage() {
                     Připravujeme
                   </b>
                 </div>
-
 
                 <label
                   className={
@@ -820,7 +804,6 @@ export default function CheckoutPage() {
                     Zdarma
                   </b>
                 </label>
-
               </div>
 
               <p
@@ -835,9 +818,7 @@ export default function CheckoutPage() {
                 po spuštění platební brány Comgate.
               </p>
             </section>
-
           </div>
-
 
           {/* =========================
               SOUHRN
@@ -851,7 +832,6 @@ export default function CheckoutPage() {
             <h2>
               Souhrn
             </h2>
-
 
             <div className="checkoutProducts">
               {items.map((item) => (
@@ -886,7 +866,6 @@ export default function CheckoutPage() {
               ))}
             </div>
 
-
             <div className="checkoutTotals">
               <div>
                 <span>
@@ -919,7 +898,6 @@ export default function CheckoutPage() {
               </div>
             </div>
 
-
             <div className="checkoutFinal">
               <span>
                 Celkem
@@ -929,7 +907,6 @@ export default function CheckoutPage() {
                 {formatPrice(finalPrice)}
               </strong>
             </div>
-
 
             <label className="termsCheck">
               <input
@@ -942,7 +919,6 @@ export default function CheckoutPage() {
                 podmínkami.
               </span>
             </label>
-
 
             {errorMessage && (
               <div
@@ -959,7 +935,6 @@ export default function CheckoutPage() {
               </div>
             )}
 
-
             <button
               type="submit"
               className="placeOrderButton"
@@ -970,17 +945,13 @@ export default function CheckoutPage() {
                 : "Objednat na dobírku →"}
             </button>
 
-
             <p className="testCheckoutNote">
               Objednávka se po odeslání
               uloží do systému.
             </p>
-
           </aside>
-
         </form>
       </section>
-
     </main>
   );
 }
