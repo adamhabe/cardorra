@@ -25,6 +25,7 @@ type OrderRequest = {
     email: string;
     phone: string;
     street?: string;
+    houseNumber?: string;
     city?: string;
     zip?: string;
   };
@@ -89,31 +90,28 @@ async function validatePacketaPickupPoint(pointId: string) {
   }
 
   try {
-    const response = await fetch(
-      PACKETA_VALIDATION_URL,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
+    const response = await fetch(PACKETA_VALIDATION_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      cache: "no-store",
+      signal: AbortSignal.timeout(10000),
+      body: JSON.stringify({
+        apiKey,
+        point: {
+          id: pointId,
         },
-        cache: "no-store",
-        signal: AbortSignal.timeout(10000),
-        body: JSON.stringify({
-          apiKey,
-          point: {
-            id: pointId,
-          },
-          options: {
-            country: "cz",
-            vendors: [
-              { country: "cz" },
-              { country: "cz", group: "zbox" },
-            ],
-            cashOnDelivery: true,
-          },
-        }),
-      }
-    );
+        options: {
+          country: "cz",
+          vendors: [
+            { country: "cz" },
+            { country: "cz", group: "zbox" },
+          ],
+          cashOnDelivery: true,
+        },
+      }),
+    });
 
     let result: PacketaValidationResponse;
 
@@ -130,10 +128,7 @@ async function validatePacketaPickupPoint(pointId: string) {
     }
 
     if (!response.ok) {
-      console.error(
-        "PACKETA VALIDATION HTTP ERROR:",
-        response.status
-      );
+      console.error("PACKETA VALIDATION HTTP ERROR:", response.status);
 
       return {
         success: false as const,
@@ -309,12 +304,9 @@ export async function POST(request: Request) {
     const {
       data: allowed,
       error: rateLimitError,
-    } = await supabase.rpc(
-      "consume_order_api_rate_limit",
-      {
-        p_ip_hash: ipHash,
-      }
-    );
+    } = await supabase.rpc("consume_order_api_rate_limit", {
+      p_ip_hash: ipHash,
+    });
 
     if (rateLimitError) {
       console.error("ORDER RATE LIMIT ERROR:", rateLimitError);
@@ -349,6 +341,7 @@ export async function POST(request: Request) {
     const customerPhone = cleanText(body.customer?.phone, 40);
 
     const street = cleanText(body.customer?.street, 200);
+    const houseNumber = cleanText(body.customer?.houseNumber, 30);
     const city = cleanText(body.customer?.city, 120);
     const zip = cleanText(body.customer?.zip, 20);
 
@@ -400,9 +393,12 @@ export async function POST(request: Request) {
     const shipping = body.shipping;
     const shippingPrice = shippingPrices[shipping];
 
-    if (shipping === "address" && (!street || !city || !zip)) {
+    if (
+      shipping === "address" &&
+      (!street || !houseNumber || !city || !zip)
+    ) {
       return NextResponse.json(
-        { error: "Chybí doručovací adresa." },
+        { error: "Chybí kompletní doručovací adresa." },
         { status: 400 }
       );
     }
@@ -418,10 +414,6 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
-
-      /*
-       * OVĚŘENÍ VÝDEJNÍHO MÍSTA U PACKETY
-       */
 
       const validation = await validatePacketaPickupPoint(
         shippingPointId
@@ -447,7 +439,6 @@ export async function POST(request: Request) {
         );
       }
 
-      // Název bereme výhradně z ověřené odpovědi Packety.
       shippingPointName = validation.name;
     }
 
@@ -650,30 +641,25 @@ export async function POST(request: Request) {
     const {
       data,
       error,
-    } = await supabase.rpc(
-      "create_order_with_stock_v3",
-      {
-        p_order_number: orderNumber,
-        p_customer_name: customerName,
-        p_customer_email: customerEmail,
-        p_customer_phone: customerPhone,
-        p_customer_user_id: customerUserId,
-
-        p_street: shipping === "address" ? street : "",
-        p_city: shipping === "address" ? city : "",
-        p_zip: shipping === "address" ? zip : "",
-
-        p_shipping_method: shipping,
-        p_shipping_point_id: shipping === "pickup" ? shippingPointId : "",
-        p_shipping_point_name: shipping === "pickup" ? shippingPointName : "",
-
-        p_payment_method: "cod",
-        p_products_price: productsPrice,
-        p_shipping_price: shippingPrice,
-        p_total_price: finalPrice,
-        p_items: verifiedItems,
-      }
-    );
+    } = await supabase.rpc("create_order_with_stock_v4", {
+      p_order_number: orderNumber,
+      p_customer_name: customerName,
+      p_customer_email: customerEmail,
+      p_customer_phone: customerPhone,
+      p_customer_user_id: customerUserId,
+      p_street: shipping === "address" ? street : "",
+      p_house_number: shipping === "address" ? houseNumber : "",
+      p_city: shipping === "address" ? city : "",
+      p_zip: shipping === "address" ? zip : "",
+      p_shipping_method: shipping,
+      p_shipping_point_id: shipping === "pickup" ? shippingPointId : "",
+      p_shipping_point_name: shipping === "pickup" ? shippingPointName : "",
+      p_payment_method: "cod",
+      p_products_price: productsPrice,
+      p_shipping_price: shippingPrice,
+      p_total_price: finalPrice,
+      p_items: verifiedItems,
+    });
 
     if (error) {
       console.error("ORDER RPC ERROR:", error);
@@ -731,21 +717,17 @@ export async function POST(request: Request) {
       customerEmail,
       orderNumber: result.order_number,
       orderToken,
-
       items: verifiedItems.map((item) => ({
         name: item.name,
         price: item.price,
         quantity: item.quantity,
       })),
-
       productsPrice,
       shippingPrice,
       totalPrice: finalPrice,
-
       shippingMethod: shipping,
       shippingPointName:
         shipping === "pickup" ? shippingPointName : undefined,
-
       street: shipping === "address" ? street : undefined,
       city: shipping === "address" ? city : undefined,
       zip: shipping === "address" ? zip : undefined,
