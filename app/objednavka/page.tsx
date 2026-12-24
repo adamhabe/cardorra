@@ -49,7 +49,6 @@ export default function CheckoutPage() {
   const [shippingPoint, setShippingPoint] =
     useState<PacketaPickupPoint | null>(null);
 
-  // Údaje zákazníka – přihlášenému se předvyplní.
   const [customerName, setCustomerName] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
@@ -96,9 +95,7 @@ export default function CheckoutPage() {
   }, []);
 
   /*
-    ==========================
     DOPRAVA
-    ==========================
   */
 
   const shippingPrice =
@@ -107,12 +104,17 @@ export default function CheckoutPage() {
       : 79;
 
   /*
-    ==========================
-    CELKEM
-    ==========================
+    DOBÍRKA
   */
 
-  const finalPrice = totalPrice + shippingPrice;
+  const codFee = payment === "cod" ? 30 : 0;
+
+  /*
+    CELKEM
+  */
+
+  const finalPrice =
+    totalPrice + shippingPrice + codFee;
 
   function formatPrice(price: number) {
     return (
@@ -122,9 +124,7 @@ export default function CheckoutPage() {
   }
 
   /*
-    ==========================
     ODESLÁNÍ OBJEDNÁVKY
-    ==========================
   */
 
   async function handleSubmit(
@@ -161,9 +161,7 @@ export default function CheckoutPage() {
     }
 
     /*
-      ==========================
       ZÁKAZNÍK
-      ==========================
     */
 
     const customer = {
@@ -207,9 +205,7 @@ export default function CheckoutPage() {
     };
 
     /*
-      ==========================
       PAYLOAD
-      ==========================
     */
 
     const payload = {
@@ -253,15 +249,17 @@ export default function CheckoutPage() {
       }
 
       /*
-        ==========================
         POSLEDNÍ OBJEDNÁVKA
-        ==========================
       */
 
       localStorage.setItem(
         "last-order",
         JSON.stringify({
           ...payload,
+          baseShippingPrice: result.baseShippingPrice,
+          codFee: result.codFee,
+          shippingPrice: result.shippingPrice,
+          finalPrice: result.finalPrice,
           orderNumber: result.orderNumber,
           orderToken: result.orderToken || null,
           paymentMethod:
@@ -273,17 +271,13 @@ export default function CheckoutPage() {
       );
 
       /*
-        ==========================
         VYČISTÍME KOŠÍK
-        ==========================
       */
 
       clearCart();
 
       /*
-        ==========================
         PŘESMĚROVÁNÍ
-        ==========================
       */
 
       if (result.orderToken) {
@@ -314,9 +308,7 @@ export default function CheckoutPage() {
   }
 
   /*
-    ==========================
     NAČÍTÁNÍ KOŠÍKU
-    ==========================
   */
 
   if (!cartLoaded) {
@@ -344,9 +336,7 @@ export default function CheckoutPage() {
   }
 
   /*
-    ==========================
     PRÁZDNÝ KOŠÍK
-    ==========================
   */
 
   if (items.length === 0) {
@@ -397,10 +387,6 @@ export default function CheckoutPage() {
 
   return (
     <main>
-      {/* =========================
-          NAVIGACE
-      ========================== */}
-
       <nav className="nav">
         <div className="navLeft">
           <div className="menuWrap">
@@ -461,10 +447,6 @@ export default function CheckoutPage() {
         </div>
       </nav>
 
-      {/* =========================
-          CHECKOUT
-      ========================== */}
-
       <section className="checkoutPage">
         <div className="checkoutHeader">
           <div className="eyebrow">
@@ -486,9 +468,7 @@ export default function CheckoutPage() {
           onSubmit={handleSubmit}
         >
           <div className="checkoutForms">
-            {/* =====================
-                01 KONTAKT
-            ===================== */}
+            {/* 01 KONTAKT */}
 
             <section className="checkoutBox">
               <div className="checkoutBoxNumber">
@@ -513,9 +493,7 @@ export default function CheckoutPage() {
                     autoComplete="name"
                     value={customerName}
                     onChange={(event) =>
-                      setCustomerName(
-                        event.target.value
-                      )
+                      setCustomerName(event.target.value)
                     }
                     maxLength={120}
                     required
@@ -535,9 +513,7 @@ export default function CheckoutPage() {
                     autoComplete="email"
                     value={customerEmail}
                     onChange={(event) =>
-                      setCustomerEmail(
-                        event.target.value
-                      )
+                      setCustomerEmail(event.target.value)
                     }
                     maxLength={200}
                     required
@@ -558,9 +534,7 @@ export default function CheckoutPage() {
                     inputMode="tel"
                     value={customerPhone}
                     onChange={(event) =>
-                      setCustomerPhone(
-                        event.target.value
-                      )
+                      setCustomerPhone(event.target.value)
                     }
                     maxLength={20}
                     required
@@ -569,9 +543,7 @@ export default function CheckoutPage() {
               </div>
             </section>
 
-            {/* =====================
-                02 DOPRAVA
-            ===================== */}
+            {/* 02 DOPRAVA */}
 
             <section className="checkoutBox">
               <div className="checkoutBoxNumber">
@@ -658,9 +630,7 @@ export default function CheckoutPage() {
               )}
             </section>
 
-            {/* =====================
-                03 ADRESA
-            ===================== */}
+            {/* 03 ADRESA */}
 
             {shipping === "address" && (
               <section className="checkoutBox">
@@ -738,9 +708,7 @@ export default function CheckoutPage() {
               </section>
             )}
 
-            {/* =====================
-                04 PLATBA
-            ===================== */}
+            {/* 04 PLATBA */}
 
             <section className="checkoutBox">
               <div className="checkoutBoxNumber">
@@ -801,7 +769,7 @@ export default function CheckoutPage() {
                   </div>
 
                   <b>
-                    Zdarma
+                    +30 Kč
                   </b>
                 </label>
               </div>
@@ -820,9 +788,7 @@ export default function CheckoutPage() {
             </section>
           </div>
 
-          {/* =========================
-              SOUHRN
-          ========================== */}
+          {/* SOUHRN */}
 
           <aside className="checkoutSummary">
             <div className="eyebrow">
@@ -889,11 +855,11 @@ export default function CheckoutPage() {
 
               <div>
                 <span>
-                  Platba
+                  Dobírka
                 </span>
 
                 <strong>
-                  Dobírka
+                  {formatPrice(codFee)}
                 </strong>
               </div>
             </div>

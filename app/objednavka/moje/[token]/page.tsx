@@ -1,4 +1,3 @@
-
 import Link from "next/link";
 
 import {
@@ -13,9 +12,7 @@ import {
   requestCancellation,
 } from "./actions";
 
-
 export const dynamic = "force-dynamic";
-
 
 export const metadata = {
   robots: {
@@ -23,7 +20,6 @@ export const metadata = {
     follow: false,
   },
 };
-
 
 type Props = {
   params: Promise<{
@@ -37,14 +33,12 @@ type Props = {
   }>;
 };
 
-
 function formatPrice(price: number) {
   return (
     new Intl.NumberFormat("cs-CZ").format(price) +
     " Kč"
   );
 }
-
 
 function formatDate(value: string | null) {
   if (!value) {
@@ -60,7 +54,6 @@ function formatDate(value: string | null) {
     }
   ).format(new Date(value));
 }
-
 
 function statusLabel(status: string) {
   switch (status) {
@@ -90,7 +83,6 @@ function statusLabel(status: string) {
   }
 }
 
-
 function paymentLabel(method: string) {
   switch (method) {
     case "cod":
@@ -106,7 +98,6 @@ function paymentLabel(method: string) {
       return method;
   }
 }
-
 
 function paymentStatusLabel(status: string) {
   switch (status) {
@@ -127,7 +118,6 @@ function paymentStatusLabel(status: string) {
   }
 }
 
-
 function shippingLabel(method: string) {
   switch (method) {
     case "pickup":
@@ -143,7 +133,6 @@ function shippingLabel(method: string) {
       return method;
   }
 }
-
 
 function progressIndex(status: string) {
   if (status === "completed") {
@@ -164,7 +153,6 @@ function progressIndex(status: string) {
   return 0;
 }
 
-
 export default async function CustomerOrderPage({
   params,
   searchParams,
@@ -175,9 +163,7 @@ export default async function CustomerOrderPage({
   const supabase = createAdminClient();
 
   /*
-    ==========================
     OBJEDNÁVKA
-    ==========================
   */
 
   const {
@@ -218,9 +204,7 @@ export default async function CustomerOrderPage({
   }
 
   /*
-    ==========================
     POLOŽKY OBJEDNÁVKY
-    ==========================
   */
 
   const {
@@ -244,9 +228,7 @@ export default async function CustomerOrderPage({
   const orderItems = items || [];
 
   /*
-    ==========================
     OBRÁZKY PRODUKTŮ
-    ==========================
   */
 
   const slugs = Array.from(
@@ -282,9 +264,7 @@ export default async function CustomerOrderPage({
   );
 
   /*
-    ==========================
     STAV OBJEDNÁVKY
-    ==========================
   */
 
   const isCancelled =
@@ -335,7 +315,6 @@ export default async function CustomerOrderPage({
         </div>
       </nav>
 
-
       <div className="customerOrderContainer">
 
         {/* CREATED */}
@@ -353,7 +332,6 @@ export default async function CustomerOrderPage({
           </div>
         )}
 
-
         {query.requested && (
           <div className="customerOrderSuccess">
             <strong>
@@ -367,7 +345,6 @@ export default async function CustomerOrderPage({
           </div>
         )}
 
-
         {query.error && (
           <div className="customerOrderError">
             {query.error === "reason"
@@ -379,7 +356,6 @@ export default async function CustomerOrderPage({
               : "Žádost se nepodařilo odeslat."}
           </div>
         )}
-
 
         {/* HEADER */}
 
@@ -407,7 +383,6 @@ export default async function CustomerOrderPage({
             {statusLabel(order.status)}
           </span>
         </header>
-
 
         {/* PROGRESS */}
 
@@ -439,7 +414,6 @@ export default async function CustomerOrderPage({
           </section>
         )}
 
-
         {isCancelled && (
           <div className="customerCancelled">
             <strong>
@@ -452,7 +426,6 @@ export default async function CustomerOrderPage({
             </span>
           </div>
         )}
-
 
         <div className="customerOrderLayout">
 
@@ -535,7 +508,7 @@ export default async function CustomerOrderPage({
 
                 <div>
                   <span>
-                    Doprava
+                    Doprava a dobírka
                   </span>
 
                   <strong>
@@ -558,7 +531,6 @@ export default async function CustomerOrderPage({
                 </div>
               </div>
             </section>
-
 
             {/* TRACKING */}
 
@@ -590,7 +562,6 @@ export default async function CustomerOrderPage({
                 </div>
               </section>
             )}
-
 
             {/* CANCELLATION */}
 
@@ -672,7 +643,6 @@ export default async function CustomerOrderPage({
 
           </div>
 
-
           {/* RIGHT */}
 
           <aside className="customerOrderSide">
@@ -733,7 +703,6 @@ export default async function CustomerOrderPage({
               </div>
             </section>
 
-
             {/* PAYMENT */}
 
             <section className="customerOrderCard">
@@ -790,7 +759,6 @@ export default async function CustomerOrderPage({
               </div>
             </section>
 
-
             {/* CONTACT */}
 
             <section className="customerOrderCard">
@@ -836,7 +804,6 @@ export default async function CustomerOrderPage({
                 </div>
               </div>
             </section>
-
 
             <div className="customerPrivateLink">
               <strong>

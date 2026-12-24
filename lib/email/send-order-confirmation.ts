@@ -1,4 +1,3 @@
-
 import "server-only";
 
 import { Resend } from "resend";
@@ -16,6 +15,8 @@ type OrderConfirmationEmailData = {
   orderToken: string | null;
   items: OrderEmailItem[];
   productsPrice: number;
+  baseShippingPrice: number;
+  codFee: number;
   shippingPrice: number;
   totalPrice: number;
   shippingMethod: string;
@@ -185,7 +186,12 @@ export async function sendOrderConfirmationEmail(
 
                   <tr>
                     <td style="padding:7px 0;color:#666666;">Doprava</td>
-                    <td style="padding:7px 0;text-align:right;">${formatPrice(order.shippingPrice)}</td>
+                    <td style="padding:7px 0;text-align:right;">${formatPrice(order.baseShippingPrice)}</td>
+                  </tr>
+
+                  <tr>
+                    <td style="padding:7px 0;color:#666666;">Dobírka</td>
+                    <td style="padding:7px 0;text-align:right;">${formatPrice(order.codFee)}</td>
                   </tr>
 
                   <tr>
@@ -261,7 +267,8 @@ export async function sendOrderConfirmationEmail(
       ),
       "",
       `Produkty: ${formatPrice(order.productsPrice)}`,
-      `Doprava: ${formatPrice(order.shippingPrice)}`,
+      `Doprava: ${formatPrice(order.baseShippingPrice)}`,
+      `Dobírka: ${formatPrice(order.codFee)}`,
       `Celkem: ${formatPrice(order.totalPrice)}`,
       "",
       `Doprava: ${shippingLabel}`,

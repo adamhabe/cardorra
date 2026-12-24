@@ -1,4 +1,3 @@
-
 import "server-only";
 
 import { createHash, randomUUID } from "node:crypto";
@@ -13,6 +12,8 @@ const MAX_REQUEST_SIZE = 64 * 1024;
 
 const PACKETA_VALIDATION_URL =
   "https://widget.packeta.com/v6/pps/api/widget/v1/validate";
+
+const COD_FEE = 30;
 
 type IncomingOrderItem = {
   slug: string;
@@ -391,7 +392,7 @@ export async function POST(request: Request) {
     }
 
     const shipping = body.shipping;
-    const shippingPrice = shippingPrices[shipping];
+    const baseShippingPrice = shippingPrices[shipping];
 
     if (
       shipping === "address" &&
@@ -461,6 +462,17 @@ export async function POST(request: Request) {
         { status: 503 }
       );
     }
+
+    const codFee = payment === "cod" ? COD_FEE : 0;
+
+    /*
+     * CELKOVÁ CENA DOPRAVY
+     *
+     * Do databáze se ukládá doprava včetně dobírky.
+     */
+
+    const shippingPrice =
+      baseShippingPrice + codFee;
 
     /*
      * POLOŽKY
@@ -587,7 +599,8 @@ export async function POST(request: Request) {
       });
     }
 
-    const finalPrice = productsPrice + shippingPrice;
+    const finalPrice =
+      productsPrice + shippingPrice;
 
     if (!Number.isSafeInteger(finalPrice) || finalPrice < 0) {
       return NextResponse.json(
@@ -723,6 +736,8 @@ export async function POST(request: Request) {
         quantity: item.quantity,
       })),
       productsPrice,
+      baseShippingPrice,
+      codFee,
       shippingPrice,
       totalPrice: finalPrice,
       shippingMethod: shipping,
@@ -745,6 +760,8 @@ export async function POST(request: Request) {
         paymentMethod: "cod",
         paymentStatus: "pending",
         productsPrice,
+        baseShippingPrice,
+        codFee,
         shippingPrice,
         finalPrice,
       },
