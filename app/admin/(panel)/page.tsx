@@ -1,430 +1,553 @@
+
 import Link from "next/link";
 
 import {
   createAdminClient,
 } from "../../../lib/supabase/admin";
 
+export const dynamic = "force-dynamic";
 
-export const dynamic =
-  "force-dynamic";
+type Order = {
+  id: string;
+  order_number: string | null;
+  customer_name: string | null;
+  customer_email: string | null;
+  total_price: number;
+  status: string;
+  created_at: string;
+};
 
+type InventoryItem = {
+  product_slug: string;
+  stock: number;
+};
+
+type Product = {
+  id: string;
+  slug: string;
+  name: string;
+  image: string | null;
+  emoji: string | null;
+  active: boolean;
+};
 
 export default async function AdminDashboardPage() {
+  const supabase = createAdminClient();
 
-  const supabase =
-    createAdminClient();
-
-
-
-  /*
-    ==========================
-    STATISTIKY
-    ==========================
-  */
+  const now = new Date();
+  const sixMonthsAgo = new Date(
+    now.getFullYear(),
+    now.getMonth() - 5,
+    1
+  );
 
   const [
     ordersResult,
     newOrdersResult,
-    inventoryResult,
+    waitingOrdersResult,
     recentOrdersResult,
-  ] =
-    await Promise.all([
+    paidOrdersResult,
+    inventoryResult,
+    productsResult,
+  ] = await Promise.all([
+    supabase
+      .from("orders")
+      .select("id", {
+        count: "exact",
+        head: true,
+      }),
 
-      supabase
-        .from("orders")
-        .select(
-          "id",
-          {
-            count:
-              "exact",
+    supabase
+      .from("orders")
+      .select("id", {
+        count: "exact",
+        head: true,
+      })
+      .eq("status", "new"),
 
-            head:
-              true,
-          }
-        ),
+    supabase
+      .from("orders")
+      .select("id", {
+        count: "exact",
+        head: true,
+      })
+      .eq("status", "awaiting_payment"),
 
+    supabase
+      .from("orders")
+      .select(`
+        id,
+        order_number,
+        customer_name,
+        customer_email,
+        total_price,
+        status,
+        created_at
+      `)
+      .order("created_at", {
+        ascending: false,
+      })
+      .limit(6),
 
-      supabase
-        .from("orders")
-        .select(
-          "id",
-          {
-            count:
-              "exact",
+    supabase
+      .from("orders")
+      .select("total_price, created_at")
+      .eq("payment_status", "paid")
+      .gte(
+        "created_at",
+        sixMonthsAgo.toISOString()
+      ),
 
-            head:
-              true,
-          }
-        )
-        .eq(
-          "status",
-          "new"
-        ),
+    supabase
+      .from("product_inventory")
+      .select("product_slug, stock"),
 
-
-      supabase
-        .from("product_inventory")
-        .select(
-          "product_slug, stock"
-        ),
-
-
-      supabase
-        .from("orders")
-        .select(
-          `
-            id,
-            order_number,
-            customer_name,
-            customer_email,
-            total_price,
-            status,
-            created_at
-          `
-        )
-        .order(
-          "created_at",
-          {
-            ascending:
-              false,
-          }
-        )
-        .limit(5),
-
-    ]);
-
-
-
-  const inventory =
-    inventoryResult.data ??
-    [];
-
-
-  const stockUnits =
-    inventory.reduce(
-      (
-        total,
-        item
-      ) =>
-        total +
-        Number(
-          item.stock ||
-          0
-        ),
-      0
-    );
-
-
-  const lowStock =
-    inventory.filter(
-      (item) =>
-        Number(item.stock) <=
-        2
-    ).length;
-
+    supabase
+      .from("products")
+      .select("id, slug, name, image, emoji, active")
+      .eq("active", true),
+  ]);
 
   const recentOrders =
-    recentOrdersResult.data ??
-    [];
+    (recentOrdersResult.data ?? []) as Order[];
 
+  const inventory =
+    (inventoryResult.data ?? []) as InventoryItem[];
 
+  const products =
+    (productsResult.data ?? []) as Product[];
 
-  function formatPrice(
-    price: number
-  ) {
+  const paidOrders =
+    paidOrdersResult.data ?? [];
 
+  const totalOrders =
+    ordersResult.count ?? 0;
+
+  const newOrders =
+    newOrdersResult.count ?? 0;
+
+  const waitingOrders =
+    waitingOrdersResult.count ?? 0;
+
+  const stockUnits = inventory.reduce(
+    (total, item) =>
+      total + Number(item.stock || 0),
+    0
+  );
+
+  const inventoryBySlug = new Map(
+    inventory.map((item) => [
+      item.product_slug,
+      Number(item.stock || 0),
+    ])
+  );
+
+  const lowStockProducts = products
+    .map((product) => ({
+      id: product.id,
+      slug: product.slug,
+      name: product.name,
+      image: product.image,
+      emoji: product.emoji,
+      stock: inventoryBySlug.get(product.slug) ?? 0,
+    }))
+    .filter((product) => product.stock <= 2)
+    .sort((a, b) => a.stock - b.stock);
+
+  const totalRevenue = paidOrders.reduce(
+    (total, order) =>
+      total + Number(order.total_price || 0),
+    0
+  );
+
+  const averageOrderValue =
+    paidOrders.length > 0
+      ? totalRevenue / paidOrders.length
+      : 0;
+
+  const monthlyRevenue = Array.from(
+    { length: 6 },
+    (_, index) => {
+      const date = new Date(
+        now.getFullYear(),
+        now.getMonth() - 5 + index,
+        1
+      );
+
+      const monthOrders = paidOrders.filter(
+        (order) => {
+          const orderDate = new Date(order.created_at);
+
+          return (
+            orderDate.getMonth() === date.getMonth() &&
+            orderDate.getFullYear() === date.getFullYear()
+          );
+        }
+      );
+
+      return {
+        label: new Intl.DateTimeFormat("cs-CZ", {
+          month: "short",
+        }).format(date),
+        revenue: monthOrders.reduce(
+          (total, order) =>
+            total + Number(order.total_price || 0),
+          0
+        ),
+      };
+    }
+  );
+
+  const maxMonthlyRevenue = Math.max(
+    ...monthlyRevenue.map((month) => month.revenue),
+    1
+  );
+
+  function formatPrice(price: number) {
     return (
-      new Intl.NumberFormat(
-        "cs-CZ"
-      ).format(
-        price
-      ) +
-      " Kč"
+      new Intl.NumberFormat("cs-CZ", {
+        maximumFractionDigits: 0,
+      }).format(price) + " Kč"
     );
-
   }
 
-
-
-  function formatDate(
-    date: string
-  ) {
-
-    return new Intl.DateTimeFormat(
-      "cs-CZ",
-      {
-        day:
-          "2-digit",
-
-        month:
-          "2-digit",
-
-        year:
-          "numeric",
-
-        hour:
-          "2-digit",
-
-        minute:
-          "2-digit",
-      }
-    ).format(
-      new Date(date)
-    );
-
+  function formatDate(date: string) {
+    return new Intl.DateTimeFormat("cs-CZ", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: "Europe/Prague",
+    }).format(new Date(date));
   }
 
+  function getStatusLabel(status: string) {
+    const labels: Record<string, string> = {
+      new: "Nová",
+      awaiting_payment: "Čeká na platbu",
+      paid: "Zaplaceno",
+      processing: "Zpracovává se",
+      shipped: "Odesláno",
+      completed: "Dokončeno",
+      cancelled: "Zrušeno",
+    };
 
+    return labels[status] ?? status;
+  }
+
+  function getStatusClass(status: string) {
+    const classes: Record<string, string> = {
+      new: "new",
+      awaiting_payment: "waiting",
+      paid: "paid",
+      processing: "processing",
+      shipped: "shipped",
+      completed: "completed",
+      cancelled: "cancelled",
+    };
+
+    return classes[status] ?? "default";
+  }
 
   return (
-    <main className="adminMain">
-
-
-      {/* HEADER */}
-
-      <div className="adminPageHeader">
-
+    <main className="adminDashboard">
+      <header className="adminDashboardHeader">
         <div>
-
           <div className="adminEyebrow">
-            DASHBOARD
+            CARDORRA / ADMIN
           </div>
-
 
           <h1>
             Přehled shopu
           </h1>
 
-
           <p>
-            Objednávky, sklad
-            a rychlý přehled toho,
-            co se v shopu děje.
+            Vítej zpět. Tady máš aktuální přehled
+            toho, co se v Cardorře děje.
           </p>
-
         </div>
 
-
-        <Link
-          href="/admin/produkty/novy"
-          className="adminPrimaryButton"
-        >
-          + Přidat produkt
-        </Link>
-
-      </div>
-
-
-
-      {/* STATISTIKY */}
-
-      <section className="adminStats">
-
-        <article className="adminStatCard">
-
+        <div className="adminDashboardHeaderRight">
           <span>
-            OBJEDNÁVKY
+            {new Intl.DateTimeFormat("cs-CZ", {
+              weekday: "long",
+              day: "numeric",
+              month: "long",
+              year: "numeric",
+            }).format(now)}
           </span>
 
-          <strong>
-            {ordersResult.count ?? 0}
-          </strong>
+          <Link
+            href="/admin/produkty/novy"
+            className="adminPrimaryButton"
+          >
+            + Přidat produkt
+          </Link>
+        </div>
+      </header>
 
-          <small>
-            celkem
-          </small>
+      <section className="adminDashboardStats">
+        <article className="adminDashboardStat">
+          <div className="adminDashboardStatTop">
+            <span>CELKEM OBJEDNÁVEK</span>
+            <span className="adminDashboardStatIcon">▤</span>
+          </div>
 
+          <strong>{totalOrders}</strong>
+
+          <small>Všechny objednávky v systému</small>
         </article>
 
+        <article className="adminDashboardStat">
+          <div className="adminDashboardStatTop">
+            <span>TRŽBY ZA 6 MĚSÍCŮ</span>
+            <span className="adminDashboardStatIcon">↗</span>
+          </div>
 
-
-        <article className="adminStatCard">
-
-          <span>
-            NOVÉ
-          </span>
-
-          <strong>
-            {newOrdersResult.count ?? 0}
-          </strong>
+          <strong>{formatPrice(totalRevenue)}</strong>
 
           <small>
-            čekají na vyřízení
+            Průměrná objednávka: {formatPrice(averageOrderValue)}
           </small>
-
         </article>
 
+        <article className="adminDashboardStat">
+          <div className="adminDashboardStatTop">
+            <span>ČEKAJÍCÍ OBJEDNÁVKY</span>
+            <span className="adminDashboardStatIcon">◷</span>
+          </div>
 
-
-        <article className="adminStatCard">
-
-          <span>
-            SKLADEM
-          </span>
-
-          <strong>
-            {stockUnits}
-          </strong>
+          <strong>{newOrders + waitingOrders}</strong>
 
           <small>
-            kusů celkem
+            {newOrders} nových · {waitingOrders} čeká na platbu
           </small>
-
         </article>
 
+        <article className="adminDashboardStat">
+          <div className="adminDashboardStatTop">
+            <span>SKLADOVÉ ZÁSOBY</span>
+            <span className="adminDashboardStatIcon">◇</span>
+          </div>
 
-
-        <article className="adminStatCard">
-
-          <span>
-            LOW STOCK
-          </span>
-
-          <strong>
-            {lowStock}
-          </strong>
+          <strong>{stockUnits}</strong>
 
           <small>
-            produktů ≤ 2 ks
+            {lowStockProducts.length} produktů s nízkým skladem
           </small>
-
         </article>
-
       </section>
 
-
-
-      {/* OBJEDNÁVKY */}
-
-      <section className="adminDashboardPanel">
-
-        <div className="adminPanelHeader">
-
-          <div>
-
-            <span>
-              POSLEDNÍ OBJEDNÁVKY
-            </span>
-
-            <h2>
-              Objednávky
-            </h2>
-
-          </div>
-
-
-          <Link href="/admin/objednavky">
-            Zobrazit vše →
-          </Link>
-
-        </div>
-
-
-
-        {recentOrders.length === 0 ? (
-
-          <div className="adminEmptyState">
-
-            <strong>
-              Zatím žádné objednávky
-            </strong>
-
-            <span>
-              Až nějaká přijde,
-              objeví se tady.
-            </span>
-
-          </div>
-
-        ) : (
-
-          <div className="adminOrderTable">
-
-
-            <div className="adminOrderRow adminOrderHead">
-
-              <span>
-                Objednávka
-              </span>
-
-              <span>
-                Zákazník
-              </span>
-
-              <span>
-                Datum
-              </span>
-
-              <span>
-                Stav
-              </span>
-
-              <span>
-                Celkem
-              </span>
-
+      <section className="adminDashboardGrid">
+        <article className="adminDashboardPanel adminRevenuePanel">
+          <div className="adminPanelHeader">
+            <div>
+              <span>FINANCE</span>
+              <h2>Vývoj tržeb</h2>
             </div>
 
+            <span className="adminPanelPeriod">
+              Posledních 6 měsíců
+            </span>
+          </div>
 
+          <div className="adminRevenueTotal">
+            {formatPrice(totalRevenue)}
+          </div>
 
-            {recentOrders.map(
-              (order) => (
+          <div className="adminRevenueChart">
+            {monthlyRevenue.map((month) => (
+              <div
+                className="adminRevenueColumn"
+                key={month.label}
+              >
+                <div className="adminRevenueBarWrapper">
+                  <div
+                    className="adminRevenueBar"
+                    style={{
+                      height: `${
+                        Math.max(
+                          (month.revenue / maxMonthlyRevenue) * 100,
+                          month.revenue > 0 ? 5 : 0
+                        )
+                      }%`,
+                    }}
+                    title={formatPrice(month.revenue)}
+                  />
+                </div>
 
-                <div
-                  className="adminOrderRow"
+                <span>{month.label}</span>
+              </div>
+            ))}
+          </div>
+        </article>
+
+        <article className="adminDashboardPanel adminQuickPanel">
+          <div className="adminPanelHeader">
+            <div>
+              <span>NAVIGACE</span>
+              <h2>Rychlé akce</h2>
+            </div>
+          </div>
+
+          <div className="adminQuickActions">
+            <Link href="/admin/produkty/novy">
+              <span>＋</span>
+              <div>
+                <strong>Přidat produkt</strong>
+                <small>Vytvořit nový produkt v shopu</small>
+              </div>
+              <b>→</b>
+            </Link>
+
+            <Link href="/admin/objednavky">
+              <span>▤</span>
+              <div>
+                <strong>Správa objednávek</strong>
+                <small>Zobrazit a vyřídit objednávky</small>
+              </div>
+              <b>→</b>
+            </Link>
+
+            <Link href="/admin/produkty">
+              <span>◇</span>
+              <div>
+                <strong>Správa produktů</strong>
+                <small>Upravit produkty a sklad</small>
+              </div>
+              <b>→</b>
+            </Link>
+
+            <Link href="/">
+              <span>↗</span>
+              <div>
+                <strong>Otevřít Cardorru</strong>
+                <small>Přejít do veřejného shopu</small>
+              </div>
+              <b>→</b>
+            </Link>
+          </div>
+        </article>
+      </section>
+
+      <section className="adminDashboardGrid adminDashboardBottom">
+        <article className="adminDashboardPanel adminRecentOrders">
+          <div className="adminPanelHeader">
+            <div>
+              <span>PŘEHLED PRODEJŮ</span>
+              <h2>Poslední objednávky</h2>
+            </div>
+
+            <Link href="/admin/objednavky">
+              Zobrazit všechny →
+            </Link>
+          </div>
+
+          {recentOrders.length === 0 ? (
+            <div className="adminDashboardEmpty">
+              <strong>Zatím žádné objednávky</strong>
+              <span>
+                Jakmile zákazník vytvoří objednávku,
+                zobrazí se tady.
+              </span>
+            </div>
+          ) : (
+            <div className="adminDashboardOrderList">
+              {recentOrders.map((order) => (
+                <Link
+                  href={`/admin/objednavky/${order.id}`}
+                  className="adminDashboardOrder"
                   key={order.id}
                 >
-
-                  <strong>
-                    {order.order_number}
-                  </strong>
-
-
-                  <div className="adminCustomer">
-
+                  <div className="adminDashboardOrderMain">
                     <strong>
-                      {order.customer_name}
+                      #{order.order_number ?? order.id.slice(0, 8)}
                     </strong>
 
                     <span>
-                      {order.customer_email}
+                      {order.customer_name || "Neznámý zákazník"}
                     </span>
-
                   </div>
 
+                  <div className="adminDashboardOrderMeta">
+                    <span>{formatDate(order.created_at)}</span>
 
-                  <span>
-                    {formatDate(
-                      order.created_at
-                    )}
-                  </span>
+                    <span
+                      className={`adminDashboardStatus ${getStatusClass(
+                        order.status
+                      )}`}
+                    >
+                      {getStatusLabel(order.status)}
+                    </span>
 
+                    <strong>
+                      {formatPrice(Number(order.total_price || 0))}
+                    </strong>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
+        </article>
 
-                  <span className="adminStatus">
-                    {order.status}
-                  </span>
+        <article className="adminDashboardPanel adminLowStock">
+          <div className="adminPanelHeader">
+            <div>
+              <span>SKLAD</span>
+              <h2>Nízké zásoby</h2>
+            </div>
 
-
-                  <strong>
-                    {formatPrice(
-                      order.total_price
-                    )}
-                  </strong>
-
-                </div>
-
-              )
-            )}
-
-
+            <Link href="/admin/produkty">
+              Produkty →
+            </Link>
           </div>
 
-        )}
+          {lowStockProducts.length === 0 ? (
+            <div className="adminDashboardEmpty">
+              <strong>Všechno v pořádku</strong>
+              <span>
+                Žádný aktivní produkt nemá sklad dva kusy nebo méně.
+              </span>
+            </div>
+          ) : (
+            <div className="adminLowStockList">
+              {lowStockProducts.slice(0, 6).map((product) => (
+                <Link
+                  href={`/admin/produkty/${product.id}`}
+                  className="adminLowStockItem"
+                  key={product.id}
+                >
+                  <div className="adminLowStockProduct">
+                    {product.image ? (
+                      <img
+                        src={product.image}
+                        alt={product.name}
+                      />
+                    ) : (
+                      <span>
+                        {product.emoji || "◇"}
+                      </span>
+                    )}
 
+                    <strong>{product.name}</strong>
+                  </div>
+
+                  <span
+                    className={
+                      product.stock === 0
+                        ? "adminLowStockCount empty"
+                        : "adminLowStockCount"
+                    }
+                  >
+                    {product.stock} ks
+                  </span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </article>
       </section>
-
-
     </main>
   );
-
 }
