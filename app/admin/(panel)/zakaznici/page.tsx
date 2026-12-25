@@ -1,9 +1,6 @@
-
 import Link from "next/link";
 
-import {
-  createAdminClient,
-} from "../../../../lib/supabase/admin";
+import { createAdminClient } from "../../../../lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
@@ -22,45 +19,115 @@ function formatDate(value: string) {
   }).format(new Date(value));
 }
 
+function formatPrice(value: number) {
+  return (
+    new Intl.NumberFormat("cs-CZ", {
+      maximumFractionDigits: 0,
+    }).format(value) + " Kč"
+  );
+}
+
 export default async function CustomersPage() {
   const supabase = createAdminClient();
 
-  const { data, error } = await supabase
-    .from("customer_profiles")
-    .select(
-      "user_id, first_name, last_name, phone, created_at"
-    )
-    .order("created_at", {
-      ascending: false,
-    });
+  const [profilesResult, ordersResult] = await Promise.all([
+    supabase
+      .from("customer_profiles")
+      .select("user_id, first_name, last_name, phone, created_at")
+      .order("created_at", { ascending: false }),
 
-  if (error) {
+    supabase
+      .from("orders")
+      .select("customer_user_id, customer_email, total_price, payment_status"),
+  ]);
+
+  if (profilesResult.error) {
     throw new Error(
-      `Nepodařilo se načíst zákazníky: ${error.message}`
+      `Nepodařilo se načíst zákazníky: ${profilesResult.error.message}`
     );
   }
 
-  const customers = (data ?? []) as CustomerProfile[];
+  if (ordersResult.error) {
+    throw new Error(
+      `Nepodařilo se načíst objednávky zákazníků: ${ordersResult.error.message}`
+    );
+  }
+
+  const customers = (profilesResult.data ?? []) as CustomerProfile[];
+  const orders = ordersResult.data ?? [];
+
+  const orderStats = new Map<
+    string,
+    { count: number; spent: number; email: string | null }
+  >();
+
+  for (const order of orders) {
+    if (!order.customer_user_id) continue;
+
+    const current = orderStats.get(order.customer_user_id) ?? {
+      count: 0,
+      spent: 0,
+      email: null,
+    };
+
+    current.count += 1;
+
+    if (!current.email && order.customer_email) {
+      current.email = order.customer_email;
+    }
+
+    if (order.payment_status === "paid") {
+      current.spent += Number(order.total_price || 0);
+    }
+
+    orderStats.set(order.customer_user_id, current);
+  }
+
+  const emails = new Map<string, string>();
+
+  // Supabase Auth: načtení registrovaných e-mailů po stránkách.
+  for (let page = 1; page <= 10; page += 1) {
+    const { data, error } = await supabase.auth.admin.listUsers({
+      page,
+      perPage: 1000,
+    });
+
+    if (error) {
+      console.error("CUSTOMER AUTH LIST ERROR:", error);
+      break;
+    }
+
+    for (const user of data.users) {
+      if (user.email) {
+        emails.set(user.id, user.email);
+      }
+    }
+
+    if (data.users.length < 1000) break;
+  }
+
+  const totalSpent = Array.from(orderStats.values()).reduce(
+    (sum, customer) => sum + customer.spent,
+    0
+  );
+
+  const totalCustomerOrders = Array.from(orderStats.values()).reduce(
+    (sum, customer) => sum + customer.count,
+    0
+  );
 
   return (
     <main className="adminMain adminDetailPage">
       <div className="adminPageHeader">
         <div>
-          <div className="adminEyebrow">
-            DASHBOARD / ZÁKAZNÍCI
-          </div>
-
+          <div className="adminEyebrow">DASHBOARD / ZÁKAZNÍCI</div>
           <h1>Zákazníci</h1>
-
           <p>
-            Přehled registrovaných zákazníků Cardorry.
+            Registrované účty, kontaktní údaje a hodnota zákazníků.
           </p>
         </div>
 
-        <Link
-          href="/admin"
-          className="adminBackLink"
-        >
+        <Link href="/admin" className="adminBackLink">
           ← Zpět na Dashboard
         </Link>
       </div>
@@ -70,6 +137,18 @@ export default async function CustomersPage() {
           <span>REGISTROVANÍ ZÁKAZNÍCI</span>
           <strong>{customers.length}</strong>
           <small>Profily v databázi</small>
+        </article>
+
+        <article className="adminStatCard">
+          <span>OBJEDNÁVKY ZÁKAZNÍKŮ</span>
+          <strong>{totalCustomerOrders}</strong>
+          <small>Vytvořené objednávky registrovaných účtů</small>
+        </article>
+
+        <article className="adminStatCard">
+          <span>CELKEM ZAPLACENO</span>
+          <strong>{formatPrice(totalSpent)}</strong>
+          <small>Součet zaplacených objednávek</small>
         </article>
       </section>
 
@@ -92,25 +171,39 @@ export default async function CustomersPage() {
           </div>
         ) : (
           <div className="adminCustomerTable">
-            <div className="adminCustomerRow adminCustomerHead">
+            <div
+              className="adminCustomerRow adminCustomerHead"
+              style={{
+                gridTemplateColumns:
+                  "minmax(180px, 1.4fr) minmax(180px, 1.5fr) minmax(110px, 0.8fr) minmax(100px, 0.7fr) minmax(120px, 0.9fr) 80px",
+              }}
+            >
               <span>Zákazník</span>
-              <span>Telefon</span>
+              <span>E-mail</span>
+              <span>Objednávky</span>
               <span>Registrace</span>
+              <span>Celkem zaplaceno</span>
               <span />
             </div>
 
             {customers.map((customer) => {
-              const name = [
-                customer.first_name,
-                customer.last_name,
-              ]
-                .filter(Boolean)
-                .join(" ") || "Bez jména";
+              const name =
+                [customer.first_name, customer.last_name]
+                  .filter(Boolean)
+                  .join(" ") || "Bez jména";
+
+              const stats = orderStats.get(customer.user_id);
+              const email =
+                emails.get(customer.user_id) || stats?.email || "Neuvedeno";
 
               return (
                 <div
                   className="adminCustomerRow"
                   key={customer.user_id}
+                  style={{
+                    gridTemplateColumns:
+                      "minmax(180px, 1.4fr) minmax(180px, 1.5fr) minmax(110px, 0.8fr) minmax(100px, 0.7fr) minmax(120px, 0.9fr) 80px",
+                  }}
                 >
                   <div className="adminCustomerIdentity">
                     <div className="adminCustomerAvatar">
@@ -125,13 +218,15 @@ export default async function CustomersPage() {
                     </div>
                   </div>
 
-                  <span>
-                    {customer.phone || "Neuvedeno"}
-                  </span>
+                  <span style={{ overflowWrap: "anywhere" }}>{email}</span>
 
-                  <span>
-                    {formatDate(customer.created_at)}
-                  </span>
+                  <strong>{stats?.count ?? 0}</strong>
+
+                  <span>{formatDate(customer.created_at)}</span>
+
+                  <strong>
+                    {formatPrice(stats?.spent ?? 0)}
+                  </strong>
 
                   <Link
                     href={`/admin/zakaznici/${customer.user_id}`}

@@ -1,10 +1,7 @@
-
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import {
-  createAdminClient,
-} from "../../../../../lib/supabase/admin";
+import { createAdminClient } from "../../../../../lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
@@ -40,76 +37,75 @@ const statusLabels: Record<string, string> = {
   cancelled: "Zrušeno",
 };
 
-export default async function CustomerDetailPage({
-  params,
-}: Props) {
+export default async function CustomerDetailPage({ params }: Props) {
   const { id } = await params;
   const supabase = createAdminClient();
 
-  const [
-    profileResult,
-    ordersResult,
-  ] = await Promise.all([
+  const [profileResult, ordersResult, authResult] = await Promise.all([
     supabase
       .from("customer_profiles")
-      .select(
-        "user_id, first_name, last_name, phone, created_at"
-      )
+      .select("user_id, first_name, last_name, phone, created_at")
       .eq("user_id", id)
       .maybeSingle(),
 
     supabase
       .from("orders")
       .select(
-        "id, order_number, total_price, status, payment_status, created_at"
+        "id, order_number, total_price, status, payment_status, customer_email, created_at"
       )
       .eq("customer_user_id", id)
-      .order("created_at", {
-        ascending: false,
-      }),
+      .order("created_at", { ascending: false }),
+
+    supabase.auth.admin.getUserById(id),
   ]);
 
   if (!profileResult.data) {
     notFound();
   }
 
+  if (ordersResult.error) {
+    throw new Error(
+      `Nepodařilo se načíst objednávky: ${ordersResult.error.message}`
+    );
+  }
+
   const profile = profileResult.data;
   const orders = ordersResult.data ?? [];
 
-  const name = [
-    profile.first_name,
-    profile.last_name,
-  ]
-    .filter(Boolean)
-    .join(" ") || "Bez jména";
+  const name =
+    [profile.first_name, profile.last_name]
+      .filter(Boolean)
+      .join(" ") || "Bez jména";
+
+  const email =
+    authResult.data.user?.email ||
+    orders.find((order) => order.customer_email)?.customer_email ||
+    "Neuvedeno";
 
   const totalSpent = orders
     .filter((order) => order.payment_status === "paid")
     .reduce(
-      (sum, order) =>
-        sum + Number(order.total_price || 0),
+      (sum, order) => sum + Number(order.total_price || 0),
       0
     );
+
+  const paidOrders = orders.filter(
+    (order) => order.payment_status === "paid"
+  ).length;
+
+  const averageOrder =
+    paidOrders > 0 ? totalSpent / paidOrders : 0;
 
   return (
     <main className="adminMain adminDetailPage">
       <div className="adminPageHeader">
         <div>
-          <div className="adminEyebrow">
-            ZÁKAZNÍCI / DETAIL
-          </div>
-
+          <div className="adminEyebrow">ZÁKAZNÍCI / DETAIL</div>
           <h1>{name}</h1>
-
-          <p>
-            Detail zákaznického účtu a historie objednávek.
-          </p>
+          <p>Kontaktní údaje, historie nákupů a hodnota zákazníka.</p>
         </div>
 
-        <Link
-          href="/admin/zakaznici"
-          className="adminBackLink"
-        >
+        <Link href="/admin/zakaznici" className="adminBackLink">
           ← Zpět na zákazníky
         </Link>
       </div>
@@ -128,10 +124,14 @@ export default async function CustomerDetailPage({
         </article>
 
         <article className="adminStatCard">
+          <span>PRŮMĚRNÁ OBJEDNÁVKA</span>
+          <strong>{formatPrice(averageOrder)}</strong>
+          <small>Započítávají se zaplacené objednávky</small>
+        </article>
+
+        <article className="adminStatCard">
           <span>REGISTRACE</span>
-          <strong>
-            {formatDate(profile.created_at)}
-          </strong>
+          <strong>{formatDate(profile.created_at)}</strong>
           <small>Datum vytvoření profilu</small>
         </article>
       </section>
@@ -149,6 +149,13 @@ export default async function CustomerDetailPage({
             <div>
               <span>Jméno</span>
               <strong>{name}</strong>
+            </div>
+
+            <div>
+              <span>E-mail</span>
+              <strong style={{ overflowWrap: "anywhere" }}>
+                {email}
+              </strong>
             </div>
 
             <div>
@@ -172,9 +179,7 @@ export default async function CustomerDetailPage({
               <h2>Objednávky zákazníka</h2>
             </div>
 
-            <Link href="/admin/objednavky">
-              Všechny →
-            </Link>
+            <Link href="/admin/objednavky">Všechny →</Link>
           </div>
 
           {orders.length === 0 ? (
@@ -196,17 +201,16 @@ export default async function CustomerDetailPage({
                     <strong>
                       #{order.order_number || order.id.slice(0, 8)}
                     </strong>
-
-                    <span>
-                      {formatDate(order.created_at)}
-                    </span>
+                    <span>{formatDate(order.created_at)}</span>
                   </div>
 
                   <div>
                     <span>
                       {statusLabels[order.status] ?? order.status}
+                      {order.payment_status === "paid"
+                        ? " · Zaplaceno"
+                        : ""}
                     </span>
-
                     <strong>
                       {formatPrice(Number(order.total_price || 0))}
                     </strong>
