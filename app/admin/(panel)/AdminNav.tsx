@@ -1,65 +1,98 @@
+
 "use client";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+const dashboardItems = [
+  {
+    href: "/admin/analytika",
+    label: "Analytika",
+    icon: "↗",
+  },
+  {
+    href: "/admin/sklad",
+    label: "Sklad a zásoby",
+    icon: "◇",
+  },
+  {
+    href: "/admin/objednavky",
+    label: "Objednávky",
+    icon: "▤",
+  },
+  {
+    href: "/admin/zakaznici",
+    label: "Zákazníci",
+    icon: "◎",
+  },
+];
 
 export default function AdminNav() {
+  const pathname = usePathname();
 
-  const pathname =
-    usePathname();
+  const dashboardActive =
+    pathname === "/admin" ||
+    dashboardItems.some(
+      (item) =>
+        pathname === item.href ||
+        pathname.startsWith(`${item.href}/`)
+    );
 
-
-  function getClass(
-    path: string
-  ) {
-
-    const active =
-      path === "/admin"
-        ? pathname === "/admin"
-        : pathname.startsWith(path);
-
-
-    return active
-      ? "adminMenuItem active"
-      : "adminMenuItem";
-
+  function isActive(path: string) {
+    return (
+      pathname === path ||
+      pathname.startsWith(`${path}/`)
+    );
   }
-
 
   return (
     <nav className="adminMenu">
-
       <Link
         href="/admin"
-        className={getClass("/admin")}
+        className={
+          pathname === "/admin"
+            ? "adminMenuItem active"
+            : "adminMenuItem"
+        }
       >
         <span>⌂</span>
         Dashboard
       </Link>
 
+      <div
+        className={
+          dashboardActive
+            ? "adminSubmenu open"
+            : "adminSubmenu"
+        }
+      >
+        {dashboardItems.map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            className={
+              isActive(item.href)
+                ? "adminSubmenuItem active"
+                : "adminSubmenuItem"
+            }
+          >
+            <span>{item.icon}</span>
+            {item.label}
+          </Link>
+        ))}
+      </div>
 
       <Link
         href="/admin/produkty"
-        className={getClass(
-          "/admin/produkty"
-        )}
+        className={
+          isActive("/admin/produkty")
+            ? "adminMenuItem active"
+            : "adminMenuItem"
+        }
       >
         <span>◇</span>
         Produkty
       </Link>
-
-
-      <Link
-        href="/admin/objednavky"
-        className={getClass(
-          "/admin/objednavky"
-        )}
-      >
-        <span>▤</span>
-        Objednávky
-      </Link>
-
     </nav>
   );
 }
