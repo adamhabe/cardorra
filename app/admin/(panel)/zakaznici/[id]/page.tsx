@@ -51,7 +51,7 @@ export default async function CustomerDetailPage({ params }: Props) {
     supabase
       .from("orders")
       .select(
-        "id, order_number, total_price, status, payment_status, customer_email, created_at"
+        "id, order_number, total_price, status, payment_status, customer_email, refunded_at, created_at"
       )
       .eq("customer_user_id", id)
       .order("created_at", { ascending: false }),
@@ -82,16 +82,19 @@ export default async function CustomerDetailPage({ params }: Props) {
     orders.find((order) => order.customer_email)?.customer_email ||
     "Neuvedeno";
 
-  const totalSpent = orders
-    .filter((order) => order.payment_status === "paid")
-    .reduce(
-      (sum, order) => sum + Number(order.total_price || 0),
-      0
-    );
+  const validPaidOrders = orders.filter(
+    (order) =>
+      order.payment_status === "paid" &&
+      order.status !== "cancelled" &&
+      !order.refunded_at
+  );
 
-  const paidOrders = orders.filter(
-    (order) => order.payment_status === "paid"
-  ).length;
+  const totalSpent = validPaidOrders.reduce(
+    (sum, order) => sum + Number(order.total_price || 0),
+    0
+  );
+
+  const paidOrders = validPaidOrders.length;
 
   const averageOrder =
     paidOrders > 0 ? totalSpent / paidOrders : 0;
@@ -120,13 +123,13 @@ export default async function CustomerDetailPage({ params }: Props) {
         <article className="adminStatCard">
           <span>ZAPLACENO</span>
           <strong>{formatPrice(totalSpent)}</strong>
-          <small>Součet zaplacených objednávek</small>
+          <small>Bez zrušených a vrácených objednávek</small>
         </article>
 
         <article className="adminStatCard">
           <span>PRŮMĚRNÁ OBJEDNÁVKA</span>
           <strong>{formatPrice(averageOrder)}</strong>
-          <small>Započítávají se zaplacené objednávky</small>
+          <small>Započítávají se platné zaplacené objednávky</small>
         </article>
 
         <article className="adminStatCard">
@@ -210,6 +213,7 @@ export default async function CustomerDetailPage({ params }: Props) {
                       {order.payment_status === "paid"
                         ? " · Zaplaceno"
                         : ""}
+                      {order.refunded_at ? " · Vráceno" : ""}
                     </span>
                     <strong>
                       {formatPrice(Number(order.total_price || 0))}

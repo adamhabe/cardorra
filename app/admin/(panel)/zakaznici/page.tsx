@@ -38,7 +38,9 @@ export default async function CustomersPage() {
 
     supabase
       .from("orders")
-      .select("customer_user_id, customer_email, total_price, payment_status"),
+      .select(
+        "customer_user_id, customer_email, total_price, payment_status, status, refunded_at"
+      ),
   ]);
 
   if (profilesResult.error) {
@@ -76,7 +78,11 @@ export default async function CustomersPage() {
       current.email = order.customer_email;
     }
 
-    if (order.payment_status === "paid") {
+    if (
+      order.payment_status === "paid" &&
+      order.status !== "cancelled" &&
+      !order.refunded_at
+    ) {
       current.spent += Number(order.total_price || 0);
     }
 
@@ -85,7 +91,6 @@ export default async function CustomersPage() {
 
   const emails = new Map<string, string>();
 
-  // Supabase Auth: načtení registrovaných e-mailů po stránkách.
   for (let page = 1; page <= 10; page += 1) {
     const { data, error } = await supabase.auth.admin.listUsers({
       page,
@@ -148,7 +153,7 @@ export default async function CustomersPage() {
         <article className="adminStatCard">
           <span>CELKEM ZAPLACENO</span>
           <strong>{formatPrice(totalSpent)}</strong>
-          <small>Součet zaplacených objednávek</small>
+          <small>Bez zrušených a vrácených objednávek</small>
         </article>
       </section>
 

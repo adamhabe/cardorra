@@ -34,6 +34,9 @@ const movementLabels: Record<string, string> = {
   return: "Vratka",
 };
 
+const stockGridColumns =
+  "minmax(190px, 1.7fr) minmax(85px, .7fr) minmax(75px, .6fr) minmax(95px, .7fr) minmax(115px, .9fr) 80px";
+
 type Props = {
   searchParams: Promise<{
     error?: string;
@@ -305,8 +308,17 @@ export default async function StockPage({ searchParams }: Props) {
             <span>V katalogu zatím nejsou žádné produkty.</span>
           </div>
         ) : (
-          <div className="adminStockTable">
-            <div className="adminStockRow adminStockHead">
+          <div
+            className="adminStockTable"
+            style={{ overflowX: "auto" }}
+          >
+            <div
+              className="adminStockRow adminStockHead"
+              style={{
+                gridTemplateColumns: stockGridColumns,
+                minWidth: 820,
+              }}
+            >
               <span>Produkt</span>
               <span>Cena</span>
               <span>Dostupnost</span>
@@ -333,7 +345,14 @@ export default async function StockPage({ searchParams }: Props) {
                     : "available";
 
               return (
-                <div className="adminStockRow" key={product.id}>
+                <div
+                  className="adminStockRow"
+                  key={product.id}
+                  style={{
+                    gridTemplateColumns: stockGridColumns,
+                    minWidth: 820,
+                  }}
+                >
                   <div className="adminStockProduct">
                     {product.image ? (
                       <img src={product.image} alt={product.name} />
@@ -421,20 +440,27 @@ export default async function StockPage({ searchParams }: Props) {
             <table style={{ width: "100%", borderCollapse: "collapse" }}>
               <thead>
                 <tr>
-                  {["Datum", "Produkt", "Typ", "Změna", "Před", "Po", "Cena / ks", "Poznámka"].map(
-                    (label) => (
-                      <th
-                        key={label}
-                        style={{
-                          textAlign: "left",
-                          padding: 12,
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        {label}
-                      </th>
-                    )
-                  )}
+                  {[
+                    "Datum",
+                    "Produkt",
+                    "Typ",
+                    "Změna",
+                    "Před",
+                    "Po",
+                    "Cena / ks",
+                    "Poznámka",
+                  ].map((label) => (
+                    <th
+                      key={label}
+                      style={{
+                        textAlign: "left",
+                        padding: 12,
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {label}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>

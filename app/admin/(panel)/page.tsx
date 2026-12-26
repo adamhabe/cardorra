@@ -165,6 +165,34 @@ export default async function AdminDashboardPage() {
     );
   }
 
+  if (ordersResult.error) {
+    throw new Error(
+      `Nepodařilo se načíst objednávky: ${ordersResult.error.message}`
+    );
+  }
+
+  if (newOrdersResult.error || waitingOrdersResult.error) {
+    throw new Error("Nepodařilo se načíst čekající objednávky.");
+  }
+
+  if (recentOrdersResult.error) {
+    throw new Error(
+      `Nepodařilo se načíst poslední objednávky: ${recentOrdersResult.error.message}`
+    );
+  }
+
+  if (paidOrdersResult.error) {
+    throw new Error(
+      `Nepodařilo se načíst tržby: ${paidOrdersResult.error.message}`
+    );
+  }
+
+  if (movementsResult.error) {
+    throw new Error(
+      `Nepodařilo se načíst skladové pohyby: ${movementsResult.error.message}`
+    );
+  }
+
   const recentOrders = (recentOrdersResult.data ?? []) as Order[];
   const inventory = (inventoryResult.data ?? []) as InventoryItem[];
   const products = (productsResult.data ?? []) as Product[];
@@ -191,7 +219,7 @@ export default async function AdminDashboardPage() {
     0
   );
 
-  const lowStockProducts = products
+  const stockAlertProducts = products
     .map((product) => ({
       id: product.id,
       slug: product.slug,
@@ -204,8 +232,12 @@ export default async function AdminDashboardPage() {
     .filter((product) => product.stock <= product.threshold)
     .sort((a, b) => a.stock - b.stock);
 
-  const outOfStockProducts = lowStockProducts.filter(
+  const outOfStockProducts = stockAlertProducts.filter(
     (product) => product.stock === 0
+  );
+
+  const lowStockProducts = stockAlertProducts.filter(
+    (product) => product.stock > 0
   );
 
   const totalRevenue = paidOrders.reduce(
@@ -251,7 +283,10 @@ export default async function AdminDashboardPage() {
   );
 
   const alertCount =
-    newOrders + waitingOrders + lowStockProducts.length;
+    newOrders +
+    waitingOrders +
+    outOfStockProducts.length +
+    lowStockProducts.length;
 
   return (
     <main className="adminDashboard">
@@ -331,7 +366,7 @@ export default async function AdminDashboardPage() {
           <strong>{stockUnits}</strong>
 
           <small>
-            {lowStockProducts.length} produktů pod limitem
+            {stockAlertProducts.length} produktů k doplnění
           </small>
         </article>
       </section>
@@ -354,10 +389,10 @@ export default async function AdminDashboardPage() {
           </div>
 
           <div className="adminRevenueChart">
-            {monthlyRevenue.map((month) => (
+            {monthlyRevenue.map((month, index) => (
               <div
                 className="adminRevenueColumn"
-                key={month.label}
+                key={`${month.label}-${index}`}
               >
                 <div className="adminRevenueBarWrapper">
                   <div
@@ -421,6 +456,15 @@ export default async function AdminDashboardPage() {
               <div>
                 <strong>Analytika</strong>
                 <small>Tržby, náklady a marže</small>
+              </div>
+              <b>→</b>
+            </Link>
+
+            <Link href="/admin/zakaznici">
+              <span>◎</span>
+              <div>
+                <strong>Zákazníci</strong>
+                <small>Profily a historie nákupů</small>
               </div>
               <b>→</b>
             </Link>
@@ -551,7 +595,7 @@ export default async function AdminDashboardPage() {
               <Link href="/admin/sklad" className="adminLowStockItem">
                 <div className="adminLowStockProduct">
                   <span>◇</span>
-                  <strong>Produkty pod limitem</strong>
+                  <strong>Nízké zásoby</strong>
                 </div>
                 <span className="adminLowStockCount">
                   {lowStockProducts.length}
@@ -567,19 +611,19 @@ export default async function AdminDashboardPage() {
             )}
           </div>
 
-          {lowStockProducts.length > 0 && (
+          {stockAlertProducts.length > 0 && (
             <div style={{ marginTop: 14 }}>
               <div className="adminPanelHeader">
                 <div>
                   <span>SKLAD</span>
-                  <h2>Docházející produkty</h2>
+                  <h2>Produkty k doplnění</h2>
                 </div>
 
                 <Link href="/admin/sklad">Sklad →</Link>
               </div>
 
               <div className="adminLowStockList">
-                {lowStockProducts.slice(0, 5).map((product) => (
+                {stockAlertProducts.slice(0, 5).map((product) => (
                   <Link
                     href={`/admin/produkty/${product.id}`}
                     className="adminLowStockItem"
