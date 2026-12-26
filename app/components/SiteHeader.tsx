@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -9,17 +8,14 @@ import CartButton from "./CartButton";
 
 export default function SiteHeader() {
   const pathname = usePathname();
-
   const menuRef = useRef<HTMLDetailsElement>(null);
 
-  // Při přechodu na jinou stránku zavřeme menu.
   useEffect(() => {
     if (menuRef.current) {
       menuRef.current.open = false;
     }
   }, [pathname]);
 
-  // Admin a přihlášení mají vlastní rozvržení.
   const hideHeader =
     pathname === "/admin" ||
     pathname.startsWith("/admin/") ||
@@ -41,15 +37,8 @@ export default function SiteHeader() {
   return (
     <header className="siteHeader">
       <div className="siteHeaderInner">
-
-        {/* LEVÁ STRANA */}
-
         <div className="siteHeaderLeft">
-
-          <details
-            className="siteMenu"
-            ref={menuRef}
-          >
+          <details className="siteMenu" ref={menuRef}>
             <summary
               className="siteMenuButton"
               aria-label="Otevřít hlavní menu"
@@ -112,14 +101,10 @@ export default function SiteHeader() {
                 <span className="siteMenuBadge">BRZY</span>
               </div>
 
-              <Link
-                href="/darkove-poukazy"
-                className="siteMenuItem"
-                onClick={closeMenu}
-              >
+              <div className="siteMenuItem siteMenuComing">
                 <span>Dárkové poukazy</span>
-                <span className="siteMenuArrow">→</span>
-              </Link>
+                <span className="siteMenuBadge">BRZY</span>
+              </div>
 
               <div className="siteMenuItem siteMenuComing">
                 <span>Novinky</span>
@@ -140,13 +125,9 @@ export default function SiteHeader() {
           >
             CARDORRA
           </Link>
-
         </div>
 
-        {/* PRAVÁ STRANA */}
-
         <CartButton />
-
       </div>
     </header>
   );

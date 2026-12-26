@@ -1,107 +1,55 @@
 import Link from "next/link";
+import { getProductsWithLiveStock } from "./lib/productInventory";
 
-import {
-  getProductsWithLiveStock,
-} from "./lib/productInventory";
+export const dynamic = "force-dynamic";
 
-
-export const dynamic =
-  "force-dynamic";
-
-
-function formatPrice(
-  price: number
-) {
-  return (
-    new Intl.NumberFormat(
-      "cs-CZ"
-    ).format(price) + " Kč"
-  );
+function formatPrice(price: number) {
+  return new Intl.NumberFormat("cs-CZ").format(price) + " Kč";
 }
 
-
 export default async function Home() {
+  const products = await getProductsWithLiveStock();
 
-  const products =
-    await getProductsWithLiveStock();
-
-
-  const featuredProducts =
-    products
-      .filter(
-        (product) =>
-          product.featured
-      )
-      .slice(0, 3);
-
+  const featuredProducts = products
+    .filter((product) => product.featured)
+    .slice(0, 3);
 
   return (
     <>
-
-
-      {/* =========================
-          NAVBAR
-      ========================== */}
-
       <nav className="nav">
-
         <div className="navLeft">
-
-
-          {/* MENU */}
-
           <div className="menuWrap">
-
             <input
               id="menu-toggle"
               type="checkbox"
               className="menuToggle"
             />
 
-
             <label
               htmlFor="menu-toggle"
               className="menuButton"
               aria-label="Otevřít menu"
             >
-
-              <span></span>
-              <span></span>
-              <span></span>
-
+              <span />
+              <span />
+              <span />
             </label>
 
-
             <div className="menuPanel">
+              <div className="menuTitle">MENU</div>
 
-              <div className="menuTitle">
-                MENU
-              </div>
-
-
-              <Link
-                href="/pokemon"
-                className="menuItem"
-              >
+              <Link href="/pokemon" className="menuItem">
                 Pokémon
               </Link>
 
+              <div className="menuItem" aria-disabled="true">
+                <span>Dárkové poukazy</span>
+                <span>BRZY</span>
+              </div>
 
-              <Link
-                href="/darkove-poukazy"
-                className="menuItem"
-              >
-                Dárkové poukazy
-              </Link>
-
-
-              <Link
-                href="/kosik"
-                className="menuItem"
-              >
+              <Link href="/kosik" className="menuItem">
                 Košík
               </Link>
-
 
               <a
                 href="https://discord.gg/RsU4HQRFJ"
@@ -111,39 +59,16 @@ export default async function Home() {
               >
                 Discord
               </a>
-
             </div>
-
           </div>
 
-
-
-          {/* LOGO */}
-
-          <Link
-            href="/"
-            className="logo"
-          >
-            TCGVAULT
+          <Link href="/" className="logo">
+            CARDORRA
           </Link>
-
         </div>
 
-
-
-        {/* DESKTOP NAV */}
-
         <div className="navLinks">
-
-          <Link href="/pokemon">
-            Produkty
-          </Link>
-
-
-          <a href="#jak-to-funguje">
-            Jak to funguje
-          </a>
-
+          <Link href="/pokemon">Produkty</Link>
 
           <a
             href="https://discord.gg/RsU4HQRFJ"
@@ -153,25 +78,12 @@ export default async function Home() {
           >
             Discord
           </a>
-
         </div>
-
       </nav>
 
-
-
-      {/* =========================
-          HERO
-      ========================== */}
-
       <section className="hero">
-
         <div className="heroCopy">
-
-          <div className="eyebrow">
-            POKÉMON TCG
-          </div>
-
+          <div className="eyebrow">POKÉMON TCG</div>
 
           <h1>
             Tvoje další
@@ -181,23 +93,15 @@ export default async function Home() {
             tady.
           </h1>
 
-
           <p>
-            Pokémon TCG produkty,
-            sealed produkty a další
+            Pokémon TCG produkty, sealed produkty a další
             kousky pro hráče i sběratele.
           </p>
 
-
           <div className="actions">
-
-            <Link
-              href="/pokemon"
-              className="button primary"
-            >
+            <Link href="/pokemon" className="button primary">
               Prohlédnout Pokémon →
             </Link>
-
 
             <a
               href="https://discord.gg/RsU4HQRFJ"
@@ -207,344 +111,122 @@ export default async function Home() {
             >
               Discord
             </a>
-
           </div>
-
         </div>
 
-
-
         <div className="heroCard">
-
           <div className="glow" />
 
-
           <div className="floatingCard">
+            <div className="cardTop">CARDORRA</div>
 
-            <div className="cardTop">
-              TCGVAULT
-            </div>
-
-
-            <div className="cardArt">
-              🎴
-            </div>
-
+            <div className="cardArt">🎴</div>
 
             <div className="cardBottom">
-
               <strong>
                 Pokémon
                 <br />
                 TCG
               </strong>
 
-
               <span>
                 Sealed
                 <br />
                 products
               </span>
-
             </div>
-
           </div>
-
         </div>
-
       </section>
-
-
-
-      {/* =========================
-          DOPORUČENÉ PRODUKTY
-      ========================== */}
 
       <section className="products">
-
         <div className="sectionHead">
-
           <div>
-
-            <div className="eyebrow">
-              VYBRANÉ PRODUKTY
-            </div>
-
-            <h2>
-              Doporučujeme
-            </h2>
-
+            <div className="eyebrow">VYBRANÉ PRODUKTY</div>
+            <h2>Doporučujeme</h2>
           </div>
 
-
-          <Link href="/pokemon">
-            Zobrazit vše →
-          </Link>
-
+          <Link href="/pokemon">Zobrazit vše →</Link>
         </div>
-
-
 
         {featuredProducts.length > 0 ? (
-
           <div className="grid">
+            {featuredProducts.map((product) => (
+              <Link
+                href={`/produkt/${product.slug}`}
+                className="product productLink"
+                key={product.id}
+              >
+                <div className="productImage">
+                  {product.badge && (
+                    <span className="badge">{product.badge}</span>
+                  )}
 
-            {featuredProducts.map(
-              (product) => (
+                  {product.image ? (
+                    <img
+                      src={product.image}
+                      alt={product.name}
+                      className="productPhoto"
+                    />
+                  ) : (
+                    <div className="productIcon">{product.emoji}</div>
+                  )}
+                </div>
 
-                <Link
-                  href={`/produkt/${product.slug}`}
-                  className="product productLink"
-                  key={product.id}
-                >
+                <div className="productInfo">
+                  <div>
+                    <p>{product.set}</p>
+                    <h3>{product.name}</h3>
 
-                  <div className="productImage">
-
-                    {product.badge && (
-
-                      <span className="badge">
-                        {product.badge}
-                      </span>
-
+                    {product.shortDescription && (
+                      <p>{product.shortDescription}</p>
                     )}
-
-
-                    {product.image ? (
-
-                      <img
-                        src={product.image}
-                        alt={product.name}
-                        className="productPhoto"
-                      />
-
-                    ) : (
-
-                      <div className="productIcon">
-                        {product.emoji}
-                      </div>
-
-                    )}
-
                   </div>
 
-
-
-                  <div className="productInfo">
-
-                    <div>
-
-                      <p>
-                        {product.set}
-                      </p>
-
-
-                      <h3>
-                        {product.name}
-                      </h3>
-
-
-                      {product.shortDescription && (
-
-                        <p>
-                          {product.shortDescription}
-                        </p>
-
-                      )}
-
-                    </div>
-
-
-
-                    <div className="priceStack">
-
-                      {product.oldPrice && (
-
-                        <span className="oldPrice">
-                          {formatPrice(
-                            product.oldPrice
-                          )}
-                        </span>
-
-                      )}
-
-
-                      <strong>
-                        {formatPrice(
-                          product.price
-                        )}
-                      </strong>
-
-                    </div>
-
-                  </div>
-
-
-
-                  <div className="productBottom">
-
-                    {product.stock > 0 ? (
-
-                      <span className="stock">
-                        Skladem {product.stock} ks
+                  <div className="priceStack">
+                    {product.oldPrice && (
+                      <span className="oldPrice">
+                        {formatPrice(product.oldPrice)}
                       </span>
-
-                    ) : (
-
-                      <span>
-                        Vyprodáno
-                      </span>
-
                     )}
 
+                    <strong>{formatPrice(product.price)}</strong>
+                  </div>
+                </div>
 
-                    <span className="detailArrow">
-                      Detail →
+                <div className="productBottom">
+                  {product.stock > 0 ? (
+                    <span className="stock">
+                      Skladem {product.stock} ks
                     </span>
+                  ) : (
+                    <span>Vyprodáno</span>
+                  )}
 
-                  </div>
-
-                </Link>
-
-              )
-            )}
-
+                  <span className="detailArrow">Detail →</span>
+                </div>
+              </Link>
+            ))}
           </div>
-
         ) : (
-
           <div className="emptyCategory">
-
-            <h2>
-              Žádné doporučené produkty
-            </h2>
-
+            <h2>Žádné doporučené produkty</h2>
             <p>
-              V administraci označ produkty
-              jako „Doporučený“.
+              V administraci označ produkty jako „Doporučený“.
             </p>
-
           </div>
-
         )}
-
       </section>
-
-
-
-      {/* =========================
-          JAK TO FUNGUJE
-      ========================== */}
-
-      <section
-        className="how"
-        id="jak-to-funguje"
-      >
-
-        <div className="sectionHead">
-
-          <div>
-
-            <div className="eyebrow">
-              TCGVAULT
-            </div>
-
-            <h2>
-              Jednoduše a rychle
-            </h2>
-
-          </div>
-
-        </div>
-
-
-        <div className="steps">
-
-          <div>
-
-            <span>
-              01
-            </span>
-
-            <h3>
-              Vyber produkt
-            </h3>
-
-            <p>
-              Prohlédni si nabídku
-              Pokémon TCG produktů
-              a vyber si, co chceš.
-            </p>
-
-          </div>
-
-
-          <div>
-
-            <span>
-              02
-            </span>
-
-            <h3>
-              Vlož do košíku
-            </h3>
-
-            <p>
-              Zvol množství a přidej
-              produkt do svého košíku.
-            </p>
-
-          </div>
-
-
-          <div>
-
-            <span>
-              03
-            </span>
-
-            <h3>
-              Dokonči objednávku
-            </h3>
-
-            <p>
-              Vyplň údaje, vyber dopravu
-              a objednávku odešli.
-            </p>
-
-          </div>
-
-        </div>
-
-      </section>
-
-
-
-      {/* =========================
-          DISCORD
-      ========================== */}
 
       <section className="discordCta">
-
         <div>
-
-          <div className="eyebrow">
-            KOMUNITA
-          </div>
-
-
-          <h2>
-            Přidej se na Discord
-          </h2>
-
-
+          <div className="eyebrow">KOMUNITA</div>
+          <h2>Přidej se na Discord</h2>
           <p>
-            Novinky, produkty,
-            Pokémon TCG a naše komunita
+            Novinky, produkty, Pokémon TCG a naše komunita
             na jednom místě.
           </p>
-
         </div>
-
 
         <a
           href="https://discord.gg/RsU4HQRFJ"
@@ -554,56 +236,23 @@ export default async function Home() {
         >
           Připojit se →
         </a>
-
       </section>
 
-
-
-      {/* =========================
-          FOOTER
-      ========================== */}
-
       <footer>
-
         <div className="footerInner">
-
           <div>
-
-            <div className="footerLogo">
-              TCGVAULT
-            </div>
-
-            <p>
-              Pokémon TCG shop
-              pro sběratele i hráče.
-            </p>
-
+            <div className="footerLogo">CARDORRA</div>
+            <p>TCG shop pro sběratele a hráče.</p>
           </div>
 
-
           <div className="footerColumn">
-
-            <strong>
-              SHOP
-            </strong>
-
-            <Link href="/pokemon">
-              Pokémon
-            </Link>
-
-            <Link href="/darkove-poukazy">
-              Dárkové poukazy
-            </Link>
-
-          </div>
-
-
-          <div className="footerColumn">
-
-            <strong>
-              KOMUNITA
-            </strong>
-
+            <strong>Kontakt</strong>
+            <a href="mailto:podpora@cardorra.cz">
+              podpora@cardorra.cz
+            </a>
+            <a href="tel:+420604447840">
+              +420 604 447 840
+            </a>
             <a
               href="https://discord.gg/RsU4HQRFJ"
               target="_blank"
@@ -611,19 +260,16 @@ export default async function Home() {
             >
               Discord
             </a>
-
           </div>
 
+          <div className="footerColumn">
+            <strong>Informace</strong>
+            <span>Obchodní podmínky</span>
+          </div>
         </div>
 
-
-        <div className="copyright">
-          © 2026 TCGVAULT
-        </div>
-
+        <div className="copyright">© 2026 Cardorra</div>
       </footer>
-
-
     </>
   );
 }
