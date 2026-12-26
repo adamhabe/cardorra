@@ -1,3 +1,4 @@
+
 import Link from "next/link";
 import { getProductsWithLiveStock } from "./lib/productInventory";
 
@@ -83,24 +84,18 @@ export default async function Home() {
 
       <section className="hero">
         <div className="heroCopy">
-          <div className="eyebrow">POKÉMON TCG</div>
+          <div className="eyebrow">CARDORRA</div>
 
-          <h1>
-            Tvoje další
-            <br />
-            karta začíná
-            <br />
-            tady.
-          </h1>
+          <h1>Pokémon karty a produkty</h1>
 
           <p>
-            Pokémon TCG produkty, sealed produkty a další
-            kousky pro hráče i sběratele.
+            Nabídka originálních Pokémon TCG produktů pro
+            sběratele a hráče.
           </p>
 
           <div className="actions">
             <Link href="/pokemon" className="button primary">
-              Prohlédnout Pokémon →
+              Prohlédnout produkty →
             </Link>
 
             <a
@@ -111,30 +106,6 @@ export default async function Home() {
             >
               Discord
             </a>
-          </div>
-        </div>
-
-        <div className="heroCard">
-          <div className="glow" />
-
-          <div className="floatingCard">
-            <div className="cardTop">CARDORRA</div>
-
-            <div className="cardArt">🎴</div>
-
-            <div className="cardBottom">
-              <strong>
-                Pokémon
-                <br />
-                TCG
-              </strong>
-
-              <span>
-                Sealed
-                <br />
-                products
-              </span>
-            </div>
           </div>
         </div>
       </section>
